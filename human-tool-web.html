@@ -558,7 +558,9 @@ void main(){
     const cw = root.clientWidth, ch = root.clientHeight;
     if (!cw || !ch) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let w = cw * dpr, h = ch * dpr; const k = Math.min(1, (opts.maxRes || 1600) / Math.max(w, h));
+    // на телефоне меньше разрешение буфера: картинка всё равно размыта, а анимация не дёргается
+    const maxRes = opts.maxRes || (matchMedia("(pointer: coarse)").matches ? 1000 : 1600);
+    let w = cw * dpr, h = ch * dpr; const k = Math.min(1, maxRes / Math.max(w, h));
     w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
     if (T && T.w === w && T.h === h) return;
     if (T) [T.l0, T.tmp, ...T.lv].forEach((t) => t.free());
@@ -949,8 +951,8 @@ function screenBlock(d) {
   if (d.text && !fade) opts.overlayText = d.text;
   const srOnly = d.text && !fade ? `  <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${escHtml(d.text)}</h1>\n` : "";
   const title = d.text && fade ? `  <!-- Заголовок — обычный HTML: оформляется своим CSS через класс human-fx-title, при скролле тает вместе с графикой -->
-  <h1 class="human-fx-title" style="position:absolute;inset:0;z-index:1;margin:0;display:grid;place-items:center;padding:24px;pointer-events:none;font-weight:500;font-size:clamp(28px,4.2vw,56px);line-height:1.08;letter-spacing:-.02em;text-align:center"><span style="background:#fff;color:#111;padding:.4em .5em;max-width:14em">${escHtml(d.text)}</span></h1>\n` : "";
-  return `<div class="human-fx-screen" style="position:fixed;inset:0;z-index:100">
+  <h1 class="human-fx-title" style="position:absolute;top:0;left:0;right:0;height:100vh;height:100svh;z-index:1;margin:0;display:grid;place-items:center;padding:24px;pointer-events:none;font-weight:500;font-size:clamp(28px,4.2vw,56px);line-height:1.08;letter-spacing:-.02em;text-align:center"><span style="background:#fff;color:#111;padding:.4em .5em;max-width:14em">${escHtml(d.text)}</span></h1>\n` : "";
+  return `<div class="human-fx-screen" style="position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:100">
 ${srOnly}  <div class="human-fx" style="position:absolute;inset:0"></div>
 ${title}</div>
 <script>
@@ -971,8 +973,10 @@ var OPTS = ${JSON.stringify(opts)};
 // движок и настройки доступны остальной странице (например, графике в футере)
 window.HumanFX = HumanFX; window.HUMAN_FX_OPTS = OPTS;
 var fx = HumanFX(el, Object.assign({ overlayEl: title }, OPTS));
+var svhProbe = document.createElement("div"); svhProbe.setAttribute("aria-hidden", "true"); svhProbe.style.cssText = "position:absolute;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none"; document.body.prepend(svhProbe);
+function vh() { return svhProbe.offsetHeight || innerHeight; } // высота экрана без учёта прыгающей адресной строки на телефоне
 function update() {
-  var dist = innerHeight * LEN / 100;
+  var dist = vh() * LEN / 100;
   var p = Math.min(1, Math.max(0, scrollY / Math.max(1, dist)));
   fx.dissolve = p;
   if (!fx.ok) el.style.opacity = String(1 - p);

@@ -57,7 +57,7 @@ a{color:inherit;text-decoration:none}
 .all-label{position:relative;z-index:1;pointer-events:none}
 
 /* ── логотип и текст первого экрана: поверх графики, не искажаются, гаснут при скролле ── */
-.hero-overlay{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1rem,2vw,2rem);padding:1.5rem var(--pad);text-align:center;color:#fff;pointer-events:none}
+.hero-overlay{position:absolute;top:0;left:0;right:0;height:100vh;height:100svh;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1rem,2vw,2rem);padding:1.5rem var(--pad);text-align:center;color:#fff;pointer-events:none}
 .hero-logo svg,.hero-logo img{display:block;width:min(35vw,450px);height:auto}
 .hero-text{position:absolute;left:var(--pad);right:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem));bottom:calc(clamp(1.5rem,3vw,3.125rem) + env(safe-area-inset-bottom,0rem));margin:0 auto;max-width:32em}
 .hero-logo:empty,.hero-text:empty{display:none}
@@ -69,7 +69,7 @@ a{color:inherit;text-decoration:none}
 .about-text{grid-column:3 / 5;margin:0;font-size:var(--fs-xl);letter-spacing:-.03em;line-height:1.05;font-weight:400}
 
 /* ── футер: прилипает к низу экрана, а при дальнейшем скролле снизу вырастает графика первого экрана ── */
-.end-fx{position:fixed;inset:0;z-index:5;pointer-events:none;visibility:hidden}
+.end-fx{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:5;pointer-events:none;visibility:hidden}
 .site-footer{position:sticky;z-index:6;padding-block:clamp(2rem,3vw,3.125rem) clamp(1.25rem,2vw,1.875rem);row-gap:1.75rem}
 .site-footer .f-logo{grid-column:1 / 3;grid-row:1;align-self:start;line-height:0}
 .site-footer .f-logo svg{height:var(--fs);width:auto}
@@ -99,7 +99,7 @@ a{color:inherit;text-decoration:none}
      Чтобы заменить графику: генератор Human Tool → «Код для сайта» → «Первый экран» → «Копировать код»
      и вставьте его целиком вместо всего, что между этим комментарием и /ПЕРВЫЙ ЭКРАН.
 -->
-<div class="human-fx-screen" style="position:fixed;inset:0;z-index:100">
+<div class="human-fx-screen" style="position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:100">
   <div class="human-fx" style="position:absolute;inset:0"></div>
   <!-- Логотип и текст первого экрана. Обычный HTML поверх графики: курсор его не искажает, а при скролле он тает стеклом вместе с графикой.
        Логотип — встроенный SVG (logos.svg) прямо в разметке, текст — в .hero-text (стоит внизу экрана). Пустой блок просто не показывается.
@@ -512,7 +512,9 @@ void main(){
     const cw = root.clientWidth, ch = root.clientHeight;
     if (!cw || !ch) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let w = cw * dpr, h = ch * dpr; const k = Math.min(1, (opts.maxRes || 1600) / Math.max(w, h));
+    // на телефоне меньше разрешение буфера: картинка всё равно размыта, а анимация не дёргается
+    const maxRes = opts.maxRes || (matchMedia("(pointer: coarse)").matches ? 1000 : 1600);
+    let w = cw * dpr, h = ch * dpr; const k = Math.min(1, maxRes / Math.max(w, h));
     w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
     if (T && T.w === w && T.h === h) return;
     if (T) [T.l0, T.tmp, ...T.lv].forEach((t) => t.free());
@@ -650,8 +652,10 @@ window.HumanFX = HumanFX; window.HUMAN_FX_OPTS = OPTS;
 var fx = HumanFX(el, Object.assign({ overlayEl: hero }, OPTS));
 var BACK = 0.5; // скролл обратно вверх: первый экран собирается позже (1 — как вниз, меньше — ещё позже)
 var shown = null, lastY = scrollY;
+var svhProbe = document.createElement("div"); svhProbe.setAttribute("aria-hidden", "true"); svhProbe.style.cssText = "position:absolute;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none"; document.body.prepend(svhProbe);
+function vh() { return svhProbe.offsetHeight || innerHeight; } // высота экрана без учёта прыгающей адресной строки на телефоне
 function update() {
-  var dist = innerHeight * LEN / 100;
+  var dist = vh() * LEN / 100;
   var raw = Math.min(1, Math.max(0, scrollY / Math.max(1, dist)));
   // вниз — растворение идёт ровно по скроллу; вверх — по более поздней кривой.
   // При смене направления значение не прыгает: оно ждёт, пока новая кривая его догонит
@@ -674,7 +678,7 @@ var CLICK_TIME = 1400; // длительность растворения по �
 var auto = 0;
 function stopAuto() { if (auto) { cancelAnimationFrame(auto); auto = 0; } }
 screen.addEventListener("click", function () {
-  var from = scrollY, to = innerHeight * LEN / 100;
+  var from = scrollY, to = vh() * LEN / 100;
   if (from >= to) return;
   stopAuto();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { scrollTo(0, to); return; }
@@ -1108,7 +1112,9 @@ function hoverIntent(card, enter, leave) {
   var runway = document.querySelector(".end-runway"), footer = document.querySelector(".site-footer"), layer = document.querySelector(".end-fx");
   if (!runway || !footer || !layer) return;
   var fx = null;
-  function pin() { footer.style.top = (innerHeight - footer.offsetHeight) + "px"; }
+  var svhProbe = document.createElement("div"); svhProbe.setAttribute("aria-hidden", "true"); svhProbe.style.cssText = "position:absolute;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none"; document.body.prepend(svhProbe);
+  function vh() { return svhProbe.offsetHeight || innerHeight; } // высота экрана без учёта прыгающей адресной строки на телефоне
+  function pin() { footer.style.top = (vh() - footer.offsetHeight) + "px"; }
   function init() {
     if (fx || !window.HumanFX || !window.HUMAN_FX_OPTS) return;
     var o = window.HUMAN_FX_OPTS;
@@ -1116,7 +1122,7 @@ function hoverIntent(card, enter, leave) {
     fx.dissolve = 1;
   }
   function update() {
-    var start = runway.getBoundingClientRect().top + scrollY - innerHeight;
+    var start = runway.getBoundingClientRect().top + scrollY - vh();
     var p = Math.min(1, Math.max(0, (scrollY - start) / Math.max(1, runway.offsetHeight)));
     p = Math.pow(p, 1.6); // начало вырастания медленное: случайный скролл не закрывает экран сразу
     if (fx) fx.dissolve = 1 - p;
