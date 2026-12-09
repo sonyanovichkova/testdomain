@@ -1,0 +1,1027 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Human Tool Web</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, quiet and exact like the original
+   IDEA the original Human Tool's dark editor, with the cursor as a new brush
+   PICTURE the live WebGL canvas, as large as the stage allows
+   COLOUR graphite #1b1b1b ground, warm grey ink, the gradient itself is the only colour
+   TYPE Inter Tight for everything, weights do the contrast
+   LAYOUT laptop: 300px panel left, canvas fills the rest; phone: canvas sticky on top, panel below */
+:root{color-scheme:dark;--bg:#1b1b1b;--ink:#d9d9d9;--dim:#9a9a9a;--line:rgba(217,217,217,.24);--r:4px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Inter Tight","Helvetica Neue",Arial,sans-serif;letter-spacing:.01em;display:grid;grid-template-columns:300px minmax(0,1fr);overflow:hidden}
+.stage{position:relative;display:grid;place-items:center;overflow:hidden;order:2}
+#box{position:relative;border-radius:var(--r);overflow:hidden}
+.hint{position:absolute;left:24px;bottom:10px;right:24px;color:var(--dim);pointer-events:none}
+.hint.rec{color:#ff6b5a}
+.drop{position:absolute;inset:16px;display:none;place-items:center;border:1px dashed var(--ink);border-radius:var(--r);background:rgba(27,27,27,.86);font-size:16px}
+.stage.over .drop{display:grid}
+.sheet{position:absolute;inset:16px;z-index:5;background:#161616;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto}
+.sheet .row h2{font-size:16px}
+.sheet img,.sheet video{display:block;max-width:100%;max-height:52vh;margin:0 auto;border-radius:var(--r)}
+.sheet textarea{width:100%;min-height:180px;flex:1;resize:vertical;background:#141414;color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}
+aside{order:1;border-right:1px solid var(--line);padding:22px 20px 28px;padding-left:max(20px,env(safe-area-inset-left,0px));overflow:auto;display:flex;flex-direction:column;gap:22px}
+h1{font-size:30px;line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0}
+h1 small{display:block;font-size:13px;font-weight:400;letter-spacing:.01em;color:var(--dim);margin-top:6px}
+section{display:flex;flex-direction:column;gap:10px}
+h2{font-size:13px;font-weight:500;margin:0}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.row b{font-weight:400;font-variant-numeric:tabular-nums;color:var(--dim)}
+.btns{display:grid;gap:6px;grid-template-columns:repeat(var(--n,2),minmax(0,1fr))}
+button,label.file,a.btn{appearance:none;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:var(--r);padding:9px 8px;min-height:36px;cursor:pointer;text-align:center;text-decoration:none;display:block}
+button:hover,label.file:hover,a.btn:hover{border-color:var(--ink)}
+button:focus-visible,label.file:focus-within,input:focus-visible,a.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button.on,a.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ghost.on{background:transparent;color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+label.file{position:relative}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line)}
+input[type=range]::-moz-range-track{height:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:2px;background:var(--ink);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:2px;background:var(--ink)}
+.sl{display:flex;flex-direction:column;gap:2px}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.preset{height:46px;padding:0;border-color:transparent}
+.preset.on{outline:1px solid var(--ink);outline-offset:2px}
+.stops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stops input{-webkit-appearance:none;appearance:none;width:100%;height:30px;padding:0;border:1px solid var(--line);border-radius:var(--r);background:transparent;cursor:pointer}
+.stops input::-webkit-color-swatch-wrapper{padding:0}
+.stops input::-webkit-color-swatch{border:0;border-radius:3px}
+.note{color:var(--dim);margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+aside textarea{width:100%;font:inherit;font-size:16px;line-height:1.35;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical;min-height:54px}
+aside textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sheet .mode{margin-bottom:10px}
+.ov-html{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:24px;pointer-events:none}
+.ov-html span{background:#fff;color:#111;font-weight:500;line-height:1.08;letter-spacing:-.02em;text-align:center;padding:.4em .5em;max-width:14em}
+.err{color:#ff8a7a;margin:0}
+@media (max-width:760px){
+body{grid-template-columns:1fr;overflow:auto;display:block}
+.stage{position:sticky;top:0;height:54svh;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+aside{border-right:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));overflow:visible}
+.hint{left:16px}
+.sheet{inset:8px}
+}
+</style>
+
+<main class="stage" id="stage">
+  <div id="box"></div>
+  <div class="hint" id="hint">Ведите курсором · клик — волна · перетащите фото или видео сюда</div>
+  <div class="drop">Отпустите, чтобы загрузить</div>
+  <div class="sheet" id="sheet" hidden role="dialog" aria-labelledby="sheetTitle">
+    <div class="row"><h2 id="sheetTitle"></h2><button type="button" id="sheetClose">Закрыть</button></div>
+    <div id="sheetBody"></div>
+    <div class="btns" id="sheetActions"></div>
+    <p class="note" id="sheetNote"></p>
+  </div>
+</main>
+
+<aside>
+  <h1>Human Tool<small>Веб-версия с курсором · прототип</small></h1>
+
+  <section>
+    <h2>Источник</h2>
+    <div class="btns">
+      <button type="button" id="demoBtn" class="on">Демо</button>
+      <label class="file">Фото или видео<input id="file" type="file" accept="image/*,video/*"></label>
+    </div>
+    <div class="btns" id="videoRow" hidden>
+      <button type="button" id="playBtn">Пауза</button>
+      <button type="button" id="restartBtn">С начала</button>
+    </div>
+    <p class="note" id="srcNote">Абстрактные пятна и текст для пробы</p>
+    <div class="btns" style="--n:4" id="formats">
+      <button type="button" data-f="wide" class="on">16:9</button>
+      <button type="button" data-f="tall">9:16</button>
+      <button type="button" data-f="square">1:1</button>
+      <button type="button" data-f="fill">Окно</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Курсор</h2>
+    <div class="btns" style="--n:4" id="toggles">
+      <button type="button" data-t="lens" class="on" title="Резкость или размытие вокруг курсора">Лупа</button>
+      <button type="button" data-t="heat" class="on" title="Курсор нагревает картинку, след остывает">Тепло</button>
+      <button type="button" data-t="wave" class="on" title="Пульсация расходится от курсора, клик — волна">Волны</button>
+      <button type="button" data-t="pull" title="Пиксели тянутся за курсором">Тянуть</button>
+    </div>
+    <div class="btns" id="lensMode">
+      <button type="button" data-m="0" class="on">Лупа: резкость</button>
+      <button type="button" data-m="1">Лупа: размытие</button>
+    </div>
+    <div id="cursorSliders"></div>
+  </section>
+
+  <section>
+    <h2>Цвет</h2>
+    <div class="presets" id="presets"></div>
+    <div class="stops" id="stops"></div>
+    <div class="btns">
+      <button type="button" id="invBtn" class="on">Инверсия</button>
+      <button type="button" id="holdBtn" class="ghost">Держать: оригинал</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Эффект</h2>
+    <div id="fxSliders"></div>
+    <button type="button" id="resetBtn">Сбросить настройки</button>
+  </section>
+
+  <section>
+    <h2>Первый экран</h2>
+    <label class="sr" for="ovText">Текст по центру первого экрана</label>
+    <textarea id="ovText" rows="2" placeholder="Текст по центру первого экрана"></textarea>
+    <div class="btns" id="textMode">
+      <button type="button" data-tm="fade" class="on" title="Обычный HTML поверх графики: курсор его не искажает, при скролле тает стеклом вместе с графикой">Текст поверх</button>
+      <button type="button" data-tm="melt" title="Текст впечатан в графику и растворяется вместе с ней">Тает с графикой</button>
+    </div>
+    <div id="screenSliders"></div>
+    <p class="note">«Предпросмотр» показывает, как экран растает при скролле на сайте</p>
+  </section>
+
+  <section>
+    <h2>Экспорт</h2>
+    <button type="button" id="embedBtn" class="on">Код для сайта</button>
+    <div class="btns">
+      <button type="button" id="pngBtn">Кадр PNG</button>
+      <button type="button" id="recBtn">Видео 6 с</button>
+    </div>
+    <p class="note">Код для сайта переносит эффект живым: с курсором, текущими настройками и картинкой</p>
+  </section>
+  <p class="err" id="err" hidden></p>
+</aside>
+
+<script>
+// ─── Движок эффекта. Самодостаточная функция: экспорт «Код для сайта» вшивает её текст в эмбед. ───
+function HumanFX(root, opts) {
+  opts = opts || {};
+  const S = Object.assign({ lens: 1, heat: 1, wave: 1, pull: 0, lensMode: 0, radius: 0.22, heatAmt: 0.7, memory: 0.6,
+    blur: 0.3, spots: 1, pulseAmt: 1, layout: 0.33, grain: 0.1, speed: 0.35, inv: 1, abstr: 0.75, dSoft: 0.03, dScale: 2.4, dBlur: 0.6, dRefr: 0.06, oBlur: 3, dGrad: 0,
+    stops: ["#c8140e", "#c28167", "#ed1c1c", "#e25d46"] }, opts.config || {});
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) S.speed = Math.min(S.speed, 0.1);
+  if (getComputedStyle(root).position === "static") root.style.position = "relative";
+  function fallback() {
+    root.style.background = "linear-gradient(90deg," + S.stops.join(",") + ")";
+    if (opts.overlayText) {
+      const d = document.createElement("div");
+      d.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;padding:24px";
+      const p = document.createElement("p");
+      p.style.cssText = "margin:0;background:#fff;color:#111;padding:20px 26px;font-weight:500;font-size:clamp(30px,4.2vw,56px);line-height:1.08;text-align:center;max-width:14em";
+      p.textContent = opts.overlayText; d.append(p); root.append(d);
+    }
+  }
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;cursor:" + (opts.cursor || "crosshair") + ";touch-action:" + (opts.touchAction || "pan-y");
+  root.appendChild(canvas);
+  const media = { type: null, el: null, w: 1, h: 1 };
+  const api = { S, canvas, media, bypass: false, ok: false, dissolve: 0 };
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: true, premultipliedAlpha: true });
+  if (!gl) { canvas.remove(); fallback(); return api; }
+  api.ok = true;
+  const floatOK = !!gl.getExtension("EXT_color_buffer_float");
+
+  const VERT = `#version 300 es
+layout(location=0) in vec2 a; out vec2 v;
+void main(){ v = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
+  const FIT = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D src; uniform vec2 sc;
+void main(){ vec2 u = (v-.5)*sc+.5; o = vec4(texture(src,u).rgb,1.); }`;
+  const BLUR = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D img; uniform vec2 texel; uniform float sigma;
+void main(){
+  if (sigma < .35) { o = texture(img,v); return; }
+  vec4 acc = texture(img,v); float ws = 1.; float sup = ceil(sigma*3.);
+  for (int i=0;i<64;i++){
+    float x = 1.+float(i)*2.; if (x > sup) break;
+    float w0 = exp(-.5*x*x/(sigma*sigma));
+    float w1 = x+1. <= sup ? exp(-.5*(x+1.)*(x+1.)/(sigma*sigma)) : 0.;
+    float w = w0+w1; vec2 d = texel*(x+w1/w);
+    acc += (texture(img,v+d)+texture(img,v-d))*w; ws += 2.*w;
+  }
+  o = acc/ws;
+}`;
+  const TRAIL = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D prev; uniform vec2 p0, p1, vel, texel; uniform float rad, str, aspect, decay, time, spread;
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-8),0.,1.); return length(pa-ba*h); }
+void main(){
+  vec2 asp = vec2(aspect,1.);
+  // след сам себя переносит и расплывается шумом — получается дым, а не мазок
+  vec2 cur = texture(prev,v).gb-.5;
+  vec2 drift = vec2(vn(v*asp*5.+time*.15), vn(v*asp*5.+vec2(3.1,7.4)-time*.15))-.5;
+  vec2 sp = v - cur*.012*spread - drift*.004*spread;
+  vec2 o1 = texel*(1.+2.*spread);
+  vec4 q = texture(prev,sp)*.52 + (texture(prev,sp+vec2(o1.x,0.))+texture(prev,sp-vec2(o1.x,0.))+texture(prev,sp+vec2(0.,o1.y))+texture(prev,sp-vec2(0.,o1.y)))*.12;
+  float h = max(q.r*decay-.002, 0.);
+  vec2 ve = (q.gb-.5)*.96; ve -= sign(ve)*min(abs(ve), vec2(.001));
+  vec2 jit = (vec2(vn(v*asp*9.+time), vn(v*asp*9.+vec2(4.,1.)-time))-.5)*rad*1.4*spread;
+  float d = seg(v*asp+jit, p0*asp, p1*asp);
+  float s = exp(-d*d/(rad*rad)*2.)*str*mix(1., .35+1.3*vn(v*asp*7.+time*.7), spread);
+  h = min(1., h+s);
+  ve = mix(ve, vel*.5, clamp(s*1.5,0.,1.));
+  o = vec4(h, ve+.5, 1.);
+}`;
+  const MAIN = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D b0,b1,b2,b3,b4,trail,ov;
+uniform vec3 c0,c1,c2,c3;
+uniform float time,aspect,lensR,lensOn,lensMode,heatOn,heatAmt,waveOn,pullOn,gmix,grain,inv,bypass,spots,presence,pulseAmt,ab,dis,dSoft,dScale,dBlur,dRefr,oBlur,dGrad,ovOn;
+uniform vec2 mouse;
+uniform vec4 rip[6];
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<3;i++){ s+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return s/.875; }
+vec4 pyr(vec2 uv, float m){
+  float x=clamp(m,0.,1.)*4.; float f=fract(x); f=f*f*(3.-2.*f); int i=int(floor(x));
+  if(i<=0) return mix(texture(b0,uv),texture(b1,uv),f);
+  if(i==1) return mix(texture(b1,uv),texture(b2,uv),f);
+  if(i==2) return mix(texture(b2,uv),texture(b3,uv),f);
+  if(i==3) return mix(texture(b3,uv),texture(b4,uv),f);
+  return texture(b4,uv);
+}
+vec3 heatRamp(float h){ vec3 c=mix(c0,c1,smoothstep(0.,.34,h)); c=mix(c,c2,smoothstep(.16,.55,h)); return mix(c,c3,smoothstep(.36,.74,h)); }
+vec3 gradRamp(float t){ t=clamp(t,0.,1.); vec3 c=mix(c0,c1,smoothstep(0.,.48,t)); c=mix(c,c2,smoothstep(.22,.7,t)); return mix(c,c3,smoothstep(.5,1.,t)); }
+void main(){
+  vec2 uv=v; vec2 asp=vec2(aspect,1.);
+  if (bypass>.5){ o=vec4(texture(b0,uv).rgb,1.); return; }
+  // растворение при скролле как кривое стекло: картинка распадается на стеклянные пятна,
+  // они преломляют её всё сильнее и сжимаются до нуля, а не теряют прозрачность
+  float dk=0., dedge=0., rim=0.;
+  if (dis > 0.) {
+    vec2 q = uv*asp*dScale + 17.3;
+    float f0 = fbm(q);
+    vec2 g = vec2(fbm(q+vec2(.03,0.))-f0, fbm(q+vec2(0.,.03))-f0)/.03;
+    float ds = clamp(dis*(1.+dGrad) + dGrad*(v.y-1.), 0., 1.);
+    float h = f0*.9 + vn(q*5.)*.1 - mix(.16, .88, ds);
+    float glass = smoothstep(0., .18, ds);
+    float zone = 1.-smoothstep(0., .16, max(h, 0.));
+    dk = 1.-smoothstep(-dSoft, dSoft, h);
+    dedge = zone*glass;
+    rim = (1.-smoothstep(0., dSoft*2.+.012, abs(h)))*glass;
+    uv -= g*dRefr*(.3+.7*zone)*glass/asp;
+  }
+  float a=time*6.2831853; vec2 spin=vec2(cos(a),sin(a));
+  vec4 tr=texture(trail,uv); float e=tr.r*heatOn; vec2 vel=(tr.gb-.5)*2.;
+  // общий органический сдвиг: все курсорные формы проходят через него и перестают быть кругами
+  vec2 wn = vec2(fbm(uv*asp*2.2+spin*.35), fbm(uv*asp*2.2+vec2(5.2,1.3)-spin*.35))-.5;
+  float dc = length((uv-mouse)*asp + wn*ab*.75);
+  float rh=0.; vec2 rflow=vec2(0.);
+  float life = mix(2.2, 4.2, ab), width = mix(.06, .38, ab);
+  for(int i=0;i<6;i++){
+    vec4 r=rip[i]; if(r.w<.5) continue;
+    vec2 d=(uv-r.xy)*asp + wn*ab*.9; float dd=length(d);
+    float ring=exp(-pow((dd-r.z*mix(.55,.42,ab))/width,2.))*(1.-smoothstep(0.,life,r.z))*smoothstep(0.,.35,r.z);
+    rh+=ring; rflow+=mix(d/max(dd,1e-3), wn*2.6, ab)*ring;
+  }
+  float along = waveOn>.5 ? dc/mix(.72, 2.6, ab) : 0.;
+  float pulse = sin(a-along*6.2831853)*pulseAmt;
+  vec2 flow = vec2(vn(uv*3.+spin*.6)-.5, vn(uv*3.+vec2(9.,4.)+vec2(-spin.y,spin.x)*.6)-.5)*.012;
+  flow += rflow/asp*mix(.018, .03, ab);
+  flow += wn*e*ab*.09;
+  if (pullOn>.5) { float an=(wn.x-wn.y)*6.*ab; vec2 rv=vec2(cos(an)*vel.x-sin(an)*vel.y, sin(an)*vel.x+cos(an)*vel.y); flow -= rv*tr.r*.08; }
+  vec2 p = uv*asp*spots*1.8 + spin*.5 + wn*(e*3.2+rh*1.5)*ab;
+  float w = .5+.5*sin((uv.x*1.35+uv.y)/.73*6.28318+a);
+  float m = clamp((fbm(p)*.78+w*.22-.5)*3.+.5, 0., 1.);
+  m = max(m, dedge*clamp(dBlur/4.,0.,1.));
+  float lens = (1.-smoothstep(lensR*mix(.35,.1,ab), lensR*mix(1.,1.7,ab), dc))*presence*lensOn;
+  m = mix(m, lensMode>.5 ? 1. : 0., lens*mix(1., .55+.6*fbm(p*1.7+3.), ab));
+  vec3 src = pyr(uv+flow, m).rgb;
+  if (inv>.5) src = 1.-src;
+  float l = dot(src, vec3(.299,.587,.114));
+  float h = pow(clamp((l-.04)*1.05,0.,1.),1.45);
+  // при высокой абстракции курсор не «нагревает» всё подряд, а раскачивает тон шумом в обе стороны
+  float heatFx = e*heatAmt*mix(.9,.12,ab) + (fbm(p*1.3+e*2.5)-.5)*e*heatAmt*ab*1.8;
+  float ripFx = rh*mix(.5,0.,ab) + rh*(fbm(p*1.1+vec2(3.,8.))-.5)*ab*1.3;
+  h = clamp(h + pulse*.48 + heatFx + ripFx, 0., 1.);
+  vec3 col = heatRamp(h);
+  float gx = uv.x + pulse*.72 + (vn(uv*vec2(.85,.55)+spin*.65)-.5)*.28 + e*heatAmt*mix(.5,.25,ab) + wn.x*(e+rh)*ab*.8;
+  col = mix(col, gradRamp(gx), gmix);
+  col += (hash(gl_FragCoord.xy+spin*3.)-.5)*grain;
+  if (ovOn > .5) {
+    float ol = dedge*oBlur + smoothstep(0., .7, dis)*oBlur*.6;
+    vec4 tx = textureLod(ov, uv, ol*.8);
+    if (ol > .15) {
+      vec2 ots = exp2(ol)*1.4/vec2(textureSize(ov,0));
+      for (int i=0;i<8;i++){ float an=float(i)*2.39996+ol*2.; float rr=sqrt((float(i)+.5)/8.); tx += textureLod(ov, uv+vec2(cos(an),sin(an))*rr*ots, ol*.8); }
+      tx /= 9.;
+    }
+    col = col*(1.-tx.a) + tx.rgb;
+  }
+  col += rim*.1;
+  float alpha = 1.-dk;
+  o = vec4(clamp(col,0.,1.)*alpha, alpha);
+}`;
+
+  function compile(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const cache = {};
+    p.u = (n) => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n)));
+    return p;
+  }
+  let P;
+  try { P = { fit: program(FIT), blur: program(BLUR), trail: program(TRAIL), main: program(MAIN) }; }
+  catch (e) { api.ok = false; api.error = e.message; canvas.remove(); fallback(); return api; }
+
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  function target(w, h, float) {
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { tex, fbo, w, h, free() { gl.deleteTexture(tex); gl.deleteFramebuffer(fbo); } };
+  }
+  function pass(prog, dest, setup) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dest ? dest.fbo : null);
+    gl.viewport(0, 0, dest ? dest.w : canvas.width, dest ? dest.h : canvas.height);
+    gl.useProgram(prog); setup(prog); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  function bindTex(prog, name, tex, unit) {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.u(name), unit);
+  }
+
+  const srcTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  let T = null, trailA = null, trailB = null, dirty = true, lastBlur = S.blur, lastTime = -1;
+
+  // текст по центру впекается в отдельную текстуру и растворяется вместе с графикой
+  const ovTex = gl.createTexture();
+  let ovText = opts.overlayText || "", ovDirty = true;
+  function wrapLines(g, text, maxW) {
+    const out = [];
+    text.split("\n").forEach((para) => {
+      let line = "";
+      para.split(/\s+/).filter(Boolean).forEach((w) => {
+        const t = line ? line + " " + w : w;
+        if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+      });
+      if (line) out.push(line);
+    });
+    return out;
+  }
+  // HTML-слой (логотип, текст) переносится в ту же текстуру: на него не действует курсор, но он тает стеклом вместе с графикой
+  let ovEl = null, ovHas = false, ovObs = null, ovFail = false;
+  const svgCache = new WeakMap();
+  function rasterEl(g, W, H) {
+    const rr = root.getBoundingClientRect();
+    if (!rr.width || !rr.height) return false;
+    const sx = W / rr.width, sy = H / rr.height;
+    ovEl.querySelectorAll("img, svg").forEach((node) => {
+      const tag = node.tagName.toLowerCase();
+      if (tag === "svg" && node.parentElement && node.parentElement.closest("svg")) return;
+      const r = node.getBoundingClientRect(); if (!r.width || !r.height) return;
+      const x = (r.left - rr.left) * sx, y = (r.top - rr.top) * sy, w = r.width * sx, h = r.height * sy;
+      if (tag === "img") {
+        if (node.complete && node.naturalWidth) g.drawImage(node, x, y, w, h);
+        else node.addEventListener("load", () => { ovDirty = true; }, { once: true });
+        return;
+      }
+      const clone = node.cloneNode(true);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("width", r.width); clone.setAttribute("height", r.height);
+      const markup = new XMLSerializer().serializeToString(clone).replace(/currentColor/g, getComputedStyle(node).color);
+      let im = svgCache.get(node);
+      if (!im || im.dataset.m !== markup) {
+        im = new Image(); im.dataset.m = markup; im.onload = () => { ovDirty = true; };
+        im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(markup); svgCache.set(node, im);
+      }
+      if (im.complete && im.naturalWidth) g.drawImage(im, x, y, w, h);
+    });
+    const walker = document.createTreeWalker(ovEl, NodeFilter.SHOW_TEXT), range = document.createRange();
+    g.textAlign = "left"; g.textBaseline = "alphabetic";
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const par = n.parentElement; if (!par || par.closest("svg")) continue;
+      const cs = getComputedStyle(par); if (cs.visibility === "hidden" || cs.display === "none") continue;
+      const fsz = parseFloat(cs.fontSize) * sy;
+      g.font = cs.fontStyle + " " + cs.fontWeight + " " + fsz + "px " + cs.fontFamily;
+      g.fillStyle = cs.color;
+      const ls = parseFloat(cs.letterSpacing); if ("letterSpacing" in g) g.letterSpacing = (isNaN(ls) ? 0 : ls * sx) + "px";
+      const m = g.measureText("Hg"), asc = m.fontBoundingBoxAscent || fsz * .8, desc = m.fontBoundingBoxDescent || fsz * .2;
+      const re = /\S+/g; let mt;
+      while ((mt = re.exec(n.data))) {
+        range.setStart(n, mt.index); range.setEnd(n, mt.index + mt[0].length);
+        const r = range.getClientRects()[0]; if (!r) continue;
+        let word = mt[0];
+        if (cs.textTransform === "uppercase") word = word.toUpperCase(); else if (cs.textTransform === "lowercase") word = word.toLowerCase();
+        g.fillText(word, (r.left - rr.left) * sx, (r.top - rr.top) * sy + (r.height * sy - (asc + desc)) / 2 + asc);
+      }
+    }
+    return true;
+  }
+  api.setOverlayEl = (el) => {
+    if (ovObs) { ovObs.disconnect(); ovObs = null; }
+    if (ovEl && ovEl !== el) ovEl.style.opacity = "";
+    ovEl = el || null; ovDirty = true;
+    if (ovEl) { ovObs = new MutationObserver(() => { ovDirty = true; }); ovObs.observe(ovEl, { childList: true, characterData: true, subtree: true }); }
+  };
+  function composeOverlay() {
+    ovDirty = false; ovHas = false;
+    if (!T) return;
+    const W = T.w, H = T.h, dpr = W / Math.max(1, root.clientWidth), cssW = root.clientWidth;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    if (ovEl) { if (!rasterEl(g, W, H)) return; }
+    else {
+    if (!ovText.trim()) return;
+    const fam = opts.overlayFont || getComputedStyle(root).fontFamily || "Helvetica, Arial, sans-serif";
+    const fs = Math.min(56, Math.max(28, cssW * .042)) * dpr, lh = fs * 1.08, pad = 24 * dpr;
+    g.font = "500 " + fs + "px " + fam;
+    const lines = wrapLines(g, ovText.trim(), Math.min(fs * 14, W - 2 * Math.max(16 * dpr, W * .05) - 2 * pad));
+    const tw = Math.max(...lines.map((l) => g.measureText(l).width));
+    const bw = tw + pad * 2, bh = lines.length * lh + pad * 1.6, bx = (W - bw) / 2, by = (H - bh) / 2;
+    g.fillStyle = opts.overlayBg || "#fff"; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = opts.overlayInk || "#111"; g.textAlign = "center"; g.textBaseline = "middle";
+    lines.forEach((l, i) => g.fillText(l, W / 2, by + pad * .8 + lh * (i + .5)));
+    }
+    gl.bindTexture(gl.TEXTURE_2D, ovTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    // страница, открытая с диска (file://), может запретить переносить картинки в WebGL: тогда HTML-слой просто гаснет
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }
+    catch (e) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); ovFail = true; return; }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    ovFail = false; ovHas = true;
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  api.setOverlay = (text) => { ovText = text || ""; ovDirty = true; };
+  if (document.fonts) document.fonts.ready.then(() => { ovDirty = true; });
+  if (opts.overlayEl) api.setOverlayEl(opts.overlayEl);
+
+  function upload() {
+    gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, media.el);
+    dirty = true;
+  }
+
+  function demo() {
+    const c = document.createElement("canvas"); c.width = 1600; c.height = 1000;
+    const g = c.getContext("2d");
+    const f = document.createElement("canvas"); f.width = 160; f.height = 100;
+    const fg = f.getContext("2d"); const img = fg.createImageData(160, 100);
+    const blobs = [[.18, .3, .2, .16, .6, .7], [.42, .55, .14, .26, -.5, .55], [.74, .26, .24, .12, -.3, -.6],
+      [.82, .74, .18, .22, .7, .65], [.24, .82, .24, .14, .2, -.5], [.56, .76, .16, .12, -.8, -.3]];
+    for (let y = 0; y < 100; y++) for (let x = 0; x < 160; x++) {
+      let d = .46;
+      for (const [cx, cy, rx, ry, an, st] of blobs) {
+        const dx = x / 160 - cx, dy = y / 100 - cy;
+        const u = (dx * Math.cos(an) + dy * Math.sin(an)) / rx, w = (-dx * Math.sin(an) + dy * Math.cos(an)) / ry;
+        d += st * Math.exp(-2 * (u * u + w * w));
+      }
+      const t = Math.min(1, Math.max(0, d)), i = (y * 160 + x) * 4;
+      img.data[i] = 35 + t * 210; img.data[i + 1] = 28 + t * 197; img.data[i + 2] = 38 + t * 178; img.data[i + 3] = 255;
+    }
+    fg.putImageData(img, 0, 0);
+    g.imageSmoothingQuality = "high"; g.drawImage(f, 0, 0, 1600, 1000);
+    g.fillStyle = "rgba(20,18,22,.9)";
+    g.font = "600 330px 'Inter Tight', 'Helvetica Neue', Arial, sans-serif";
+    g.textBaseline = "middle"; g.textAlign = "center";
+    g.fillText("human", 800, 520);
+    g.fillStyle = "rgba(20,18,22,.55)";
+    for (let x = 40; x < 1600; x += 22) g.fillRect(x, 860, 2, 90);
+    return c;
+  }
+
+  function setSrc(el, type, w, h) {
+    if (media.type === "video" && media.el !== el) { media.el.pause(); media.el.removeAttribute("src"); media.el.load(); }
+    Object.assign(media, { el, type, w, h }); lastTime = -1; upload();
+    if (opts.onMedia) opts.onMedia({ type, w, h });
+  }
+  function failMedia(kind) { if (opts.onError) opts.onError(kind); }
+  api.setMedia = (m) => {
+    m = m || { type: "demo" };
+    const remote = /^https?:/i.test(m.src || "");
+    if (m.type === "video") {
+      const v = document.createElement("video");
+      v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.setAttribute("playsinline", "");
+      if (remote) v.crossOrigin = "anonymous";
+      v.onloadeddata = () => { setSrc(v, "video", v.videoWidth, v.videoHeight); v.play().catch(() => {}); };
+      v.onerror = () => failMedia("video");
+      v.src = m.src;
+    } else if (m.type === "image") {
+      const im = new Image();
+      if (remote) im.crossOrigin = "anonymous";
+      im.onload = () => {
+        const k = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        setSrc(c, "image", c.width, c.height);
+      };
+      im.onerror = () => failMedia("image");
+      im.src = m.src;
+    } else {
+      const c = demo(); setSrc(c, "demo", c.width, c.height);
+    }
+  };
+
+  function resize() {
+    const cw = root.clientWidth, ch = root.clientHeight;
+    if (!cw || !ch) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let w = cw * dpr, h = ch * dpr; const k = Math.min(1, (opts.maxRes || 1600) / Math.max(w, h));
+    w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
+    if (T && T.w === w && T.h === h) return;
+    if (T) [T.l0, T.tmp, ...T.lv].forEach((t) => t.free());
+    const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
+    T = { w, h, l0: target(w, h), tmp: target(hw, hh), lv: [1, 2, 3, 4].map(() => target(hw, hh)) };
+    canvas.width = w; canvas.height = h;
+    const tk = 320 / Math.max(w, h);
+    if (trailA) { trailA.free(); trailB.free(); }
+    trailA = target(Math.round(w * tk), Math.round(h * tk), floatOK);
+    trailB = target(Math.round(w * tk), Math.round(h * tk), floatOK);
+    [trailA, trailB].forEach((t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.clearColor(0, .5, .5, 1); gl.clear(gl.COLOR_BUFFER_BIT); });
+    dirty = true; ovDirty = true;
+  }
+
+  function buildPyramid() {
+    const A = T.w / T.h, SA = media.w / media.h;
+    pass(P.fit, T.l0, (p) => {
+      bindTex(p, "src", srcTex, 0);
+      gl.uniform2f(p.u("sc"), SA > A ? A / SA : 1, SA > A ? 1 : SA / A);
+    });
+    const maxS = (2 + S.blur * 60) * Math.max(T.w, T.h) / 1280;
+    let prevSig = 0, prev = T.l0;
+    T.lv.forEach((lvl, i) => {
+      const t = (i + 1) / 4, sig = maxS * t * t;
+      const inc = Math.sqrt(Math.max(sig * sig - prevSig * prevSig, 0)) / 2;
+      pass(P.blur, T.tmp, (p) => { bindTex(p, "img", prev.tex, 0); gl.uniform2f(p.u("texel"), 1 / T.tmp.w, 0); gl.uniform1f(p.u("sigma"), inc); });
+      pass(P.blur, lvl, (p) => { bindTex(p, "img", T.tmp.tex, 0); gl.uniform2f(p.u("texel"), 0, 1 / lvl.h); gl.uniform1f(p.u("sigma"), inc); });
+      prevSig = sig; prev = lvl;
+    });
+    dirty = false; lastBlur = S.blur;
+  }
+
+  const M = { x: .5, y: .5, sx: .5, sy: .5, px: .5, py: .5, inside: false, presence: 0 };
+  const ripples = [];
+  function toUv(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }
+  canvas.addEventListener("pointermove", (e) => { [M.x, M.y] = toUv(e); M.inside = true; });
+  canvas.addEventListener("pointerenter", (e) => {
+    [M.x, M.y] = toUv(e);
+    if (M.presence < .05) { M.sx = M.px = M.x; M.sy = M.py = M.y; }
+    M.inside = true;
+  });
+  canvas.addEventListener("pointerleave", () => { M.inside = false; });
+  canvas.addEventListener("pointerdown", (e) => {
+    [M.x, M.y] = toUv(e); M.inside = true;
+    if (e.pointerType !== "mouse") { M.sx = M.px = M.x; M.sy = M.py = M.y; }
+    if (S.wave) { ripples.push({ x: M.x, y: M.y, t0: performance.now() / 1000 }); if (ripples.length > 6) ripples.shift(); }
+  });
+  canvas.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") M.inside = false; });
+  canvas.addEventListener("pointercancel", () => { M.inside = false; });
+
+  let effT = 0, last = performance.now(), visible = true, alive = true;
+  function render(dt, now) {
+    if (!T || !media.el || api.dissolve >= .999) return;
+    if (ovDirty) composeOverlay();
+    effT += dt * S.speed * .25;
+    if (media.type === "video" && media.el.readyState >= 2 && media.el.currentTime !== lastTime) { lastTime = media.el.currentTime; upload(); }
+    if (S.blur !== lastBlur) dirty = true;
+    if (dirty) buildPyramid();
+
+    const ease = 1 - Math.pow(.0008, dt);
+    M.px = M.sx; M.py = M.sy;
+    M.sx += (M.x - M.sx) * ease; M.sy += (M.y - M.sy) * ease;
+    M.presence += ((M.inside ? 1 : 0) - M.presence) * (1 - Math.pow(.02, dt));
+    const A = T.w / T.h, sdt = Math.max(dt, .001);
+    const spd = Math.hypot((M.sx - M.px) * A, M.sy - M.py) / sdt;
+    const cl = (x) => Math.max(-1, Math.min(1, x));
+    const vel = [cl((M.sx - M.px) / sdt * .6), cl((M.sy - M.py) / sdt * .6)];
+
+    pass(P.trail, trailB, (p) => {
+      bindTex(p, "prev", trailA.tex, 0);
+      gl.uniform2f(p.u("p0"), M.px, M.py); gl.uniform2f(p.u("p1"), M.sx, M.sy); gl.uniform2f(p.u("vel"), vel[0], vel[1]);
+      gl.uniform1f(p.u("rad"), S.radius * .55); gl.uniform1f(p.u("aspect"), A);
+      gl.uniform2f(p.u("texel"), 1 / trailB.w, 1 / trailB.h); gl.uniform1f(p.u("time"), now / 1000); gl.uniform1f(p.u("spread"), S.abstr);
+      gl.uniform1f(p.u("str"), M.presence * (.015 + Math.min(spd * .06, .22)) * 60 * dt);
+      gl.uniform1f(p.u("decay"), Math.pow(.9 + S.memory * .095, dt * 60));
+    });
+    [trailA, trailB] = [trailB, trailA];
+
+    const nowS = now / 1000;
+    while (ripples.length && nowS - ripples[0].t0 > 4.4) ripples.shift();
+    const rip = new Float32Array(24);
+    ripples.forEach((r, i) => rip.set([r.x, r.y, nowS - r.t0, 1], i * 4));
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    pass(P.main, null, (p) => {
+      [T.l0, ...T.lv].forEach((t, i) => bindTex(p, "b" + i, t.tex, i));
+      bindTex(p, "trail", trailA.tex, 5);
+      S.stops.forEach((hex, i) => { const n = parseInt(hex.slice(1), 16); gl.uniform3f(p.u("c" + i), (n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); });
+      const f = (n, val) => gl.uniform1f(p.u(n), val);
+      f("time", effT); f("aspect", A); f("lensR", S.radius); f("lensOn", S.lens); f("lensMode", S.lensMode);
+      f("heatOn", S.heat); f("heatAmt", S.heatAmt); f("waveOn", S.wave); f("pullOn", S.pull);
+      f("gmix", S.layout); f("grain", S.grain); f("inv", S.inv); f("bypass", api.bypass ? 1 : 0);
+      f("spots", S.spots); f("presence", M.presence); f("pulseAmt", S.pulseAmt); f("ab", S.abstr);
+      const swap = ovEl ? api.dissolve > .001 : true;
+      if (ovEl) ovEl.style.opacity = swap && ovHas ? "0" : ovFail ? String(Math.max(0, 1 - api.dissolve * 2)) : "";
+      bindTex(p, "ov", ovTex, 6); f("ovOn", ovHas && swap ? 1 : 0);
+      f("dis", Math.min(1, Math.max(0, api.dissolve))); f("dSoft", S.dSoft); f("dScale", S.dScale); f("dBlur", S.dBlur); f("dRefr", S.dRefr); f("oBlur", S.oBlur); f("dGrad", S.dGrad);
+      gl.uniform2f(p.u("mouse"), M.sx, M.sy);
+      gl.uniform4fv(p.u("rip[0]"), rip);
+    });
+  }
+  function frame(now) {
+    if (!alive) return;
+    requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (visible) render(dt, now);
+  }
+
+  const ro = new ResizeObserver(resize); ro.observe(root);
+  const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; });
+  io.observe(root);
+  api.snapshot = () => { if (!T || !media.el) return null; render(0, performance.now()); return canvas.toDataURL("image/png"); };
+  api.destroy = () => { alive = false; ro.disconnect(); io.disconnect(); if (media.type === "video") media.el.pause(); canvas.remove(); };
+  resize();
+  api.setMedia(opts.media);
+  requestAnimationFrame(frame);
+  return api;
+}
+
+// ─── Редактор вокруг движка ───
+{
+const PRESETS = {
+  base: ["#c8140e", "#c28167", "#ed1c1c", "#e25d46"],
+  dark: ["#050304", "#14080e", "#3a1522", "#6a3040"],
+  light: ["#e4b4aa", "#f0cfc4", "#f7e4dc", "#fffaf7"]
+};
+const PRESET_NAMES = { base: "По умолчанию", dark: "Тёмный шмуц", light: "Светлый шмуц" };
+const CURSOR_SLIDERS = [
+  ["abstr", "Абстракция", 0, 1, 0.01],
+  ["radius", "Радиус курсора", 0.06, 0.5, 0.01],
+  ["heatAmt", "Сила тепла", 0, 1, 0.01],
+  ["memory", "Память следа", 0, 1, 0.01]
+];
+const FX_SLIDERS = [
+  ["blur", "Размытие", 0, 1, 0.01],
+  ["spots", "Масштаб пятен", 0.4, 3, 0.01],
+  ["pulseAmt", "Пульсация", 0, 1, 0.01],
+  ["layout", "Раскладка градиента", 0, 1, 0.01],
+  ["grain", "Зерно", 0, 0.45, 0.005],
+  ["speed", "Скорость", 0, 1, 0.01]
+];
+const DEFAULTS = { lens: 1, heat: 1, wave: 1, pull: 0, lensMode: 0, radius: 0.22, heatAmt: 0.7, memory: 0.6,
+  blur: 0.3, spots: 1, pulseAmt: 1, layout: 0.33, grain: 0.1, speed: 0.35, inv: 1, abstr: 0.75, dSoft: 0.03, dScale: 2.4, dBlur: 0.6, dRefr: 0.06, oBlur: 3, stops: PRESETS.base.slice() };
+const FORMATS = { wide: 16 / 9, tall: 9 / 16, square: 1 };
+const RATIO_CSS = { wide: "16 / 9", tall: "9 / 16", square: "1 / 1" };
+const U = { format: "wide", preset: "base", file: null, url: null, name: "", preview: 0, scrollLen: 120, pause: 40, embedMode: "block", textMode: "fade" };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), box = $("box"), hint = $("hint");
+
+function fail(msg) { $("err").hidden = false; $("err").textContent = msg; }
+function onMedia(meta) {
+  $("videoRow").hidden = meta.type !== "video";
+  $("demoBtn").classList.toggle("on", meta.type === "demo");
+  $("playBtn").textContent = "Пауза";
+  $("srcNote").textContent = meta.type === "demo" ? "Абстрактные пятна и текст для пробы" : U.name + " · " + meta.w + "×" + meta.h;
+}
+function onError(kind) {
+  $("srcNote").textContent = kind === "video" ? "Этот видеоформат браузер не открыл — попробуйте mp4 (H.264) или webm." : "Не удалось открыть это изображение.";
+}
+
+const fx = HumanFX(box, { config: clone(DEFAULTS), media: { type: "demo" }, touchAction: "none", onMedia, onError });
+const ovHtml = document.createElement("div"); ovHtml.className = "ov-html"; ovHtml.hidden = true;
+const ovSpan = document.createElement("span"); ovHtml.append(ovSpan); box.append(ovHtml);
+const textFade = (p) => { const t = Math.min(1, Math.max(0, p / .5)); return 1 - t * t * (3 - 2 * t); };
+function applyText() {
+  const t = $("ovText").value.trim(), fade = U.textMode === "fade";
+  if (fx.setOverlay) fx.setOverlay(fade ? "" : t);
+  ovSpan.textContent = t; ovHtml.hidden = !fade || !t;
+  if (fx.setOverlayEl) fx.setOverlayEl(fade && t ? ovHtml : null);
+}
+if (!fx.ok) fail(fx.error ? "Шейдер не собрался: " + fx.error : "Браузер не поддерживает WebGL2 — эффект не запустится.");
+const S = fx.S;
+
+function layout() {
+  const pad = innerWidth <= 760 ? 16 : 28;
+  const bw = Math.max(50, stage.clientWidth - pad * 2), bh = Math.max(50, stage.clientHeight - pad * 2 - 20);
+  const ar = U.format === "fill" ? bw / bh : FORMATS[U.format];
+  let cw = bw, ch = bw / ar;
+  if (ch > bh) { ch = bh; cw = bh * ar; }
+  box.style.width = Math.round(cw) + "px"; box.style.height = Math.round(ch) + "px";
+  if (typeof ovSpan !== "undefined") ovSpan.style.fontSize = Math.min(56, Math.max(28, cw * .042)) + "px";
+}
+const stageRO = new ResizeObserver(layout); stageRO.observe(stage);
+
+function loadFile(file) {
+  if (!file) return;
+  const isVideo = file.type.startsWith("video/"), isImage = file.type.startsWith("image/");
+  if (!isVideo && !isImage) { $("srcNote").textContent = "Нужен файл изображения или видео."; return; }
+  if (U.url) URL.revokeObjectURL(U.url);
+  U.file = file; U.name = file.name; U.url = URL.createObjectURL(file);
+  fx.setMedia({ type: isVideo ? "video" : "image", src: U.url });
+}
+
+function sliderHTML([key, label, min, max, step]) {
+  return `<label class="sl"><span class="row"><span>${label}</span><b id="v_${key}"></b></span>
+    <input type="range" id="s_${key}" data-k="${key}" min="${min}" max="${max}" step="${step}"></label>`;
+}
+$("cursorSliders").innerHTML = CURSOR_SLIDERS.map(sliderHTML).join("");
+$("fxSliders").innerHTML = FX_SLIDERS.map(sliderHTML).join("");
+const SCREEN_SLIDERS = [
+  ["preview", "Предпросмотр растворения", 0, 1, 0.01],
+  ["dRefr", "Искажение стекла", 0, 0.2, 0.005],
+  ["dSoft", "Мягкость края", 0.005, 0.15, 0.005],
+  ["dScale", "Дробность пятен", 0.8, 7, 0.1],
+  ["dBlur", "Размытие на стыке", 0, 4, 0.1],
+  ["oBlur", "Размытие текста и лого", 0, 6, 0.1],
+  ["scrollLen", "Длина скролла, % экрана", 40, 250, 5],
+  ["pause", "Пауза после растворения, % экрана", 0, 150, 5]
+];
+const IN_U = { preview: 1, scrollLen: 1, pause: 1 };
+const val = (k) => (k in IN_U ? U[k] : S[k]);
+$("screenSliders").innerHTML = SCREEN_SLIDERS.map(sliderHTML).join("");
+$("ovText").addEventListener("input", applyText);
+$("textMode").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  U.textMode = b.dataset.tm;
+  document.querySelectorAll("#textMode button").forEach((x) => x.classList.toggle("on", x === b));
+  applyText();
+});
+$("presets").innerHTML = Object.keys(PRESETS).map((k) =>
+  `<button type="button" class="preset" data-p="${k}" title="${PRESET_NAMES[k]}" aria-label="${PRESET_NAMES[k]}" style="background:linear-gradient(90deg,${PRESETS[k].join(",")})"></button>`).join("");
+$("stops").innerHTML = [0, 1, 2, 3].map((i) => `<input type="color" id="c_${i}" data-i="${i}" aria-label="Цвет ${i + 1}">`).join("");
+
+function syncUI() {
+  [...CURSOR_SLIDERS, ...FX_SLIDERS, ...SCREEN_SLIDERS].forEach(([k, , , , st]) => {
+    $("s_" + k).value = val(k); $("v_" + k).textContent = (+val(k)).toFixed(st >= 1 ? 0 : st < .01 ? 3 : 2);
+  });
+  document.querySelectorAll("#toggles button").forEach((b) => b.classList.toggle("on", !!S[b.dataset.t]));
+  document.querySelectorAll("#lensMode button").forEach((b) => b.classList.toggle("on", +b.dataset.m === S.lensMode));
+  $("lensMode").hidden = !S.lens;
+  document.querySelectorAll("#formats button").forEach((b) => b.classList.toggle("on", b.dataset.f === U.format));
+  document.querySelectorAll(".preset").forEach((b) => b.classList.toggle("on", b.dataset.p === U.preset));
+  S.stops.forEach((hex, i) => { $("c_" + i).value = hex.toLowerCase(); });
+  $("invBtn").classList.toggle("on", !!S.inv);
+}
+
+document.querySelector("aside").addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset.k) {
+    const k = t.dataset.k;
+    if (k in IN_U) U[k] = +t.value; else S[k] = +t.value;
+    if (k === "preview") fx.dissolve = U.preview;
+    syncUI();
+  }
+  if (t.dataset.i) { S.stops[+t.dataset.i] = t.value; U.preset = null; syncUI(); }
+});
+const onBtn = (id, fn) => $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) fn(b); });
+onBtn("toggles", (b) => { S[b.dataset.t] = S[b.dataset.t] ? 0 : 1; syncUI(); });
+onBtn("lensMode", (b) => { S.lensMode = +b.dataset.m; syncUI(); });
+onBtn("formats", (b) => { U.format = b.dataset.f; syncUI(); layout(); });
+onBtn("presets", (b) => { U.preset = b.dataset.p; S.stops = PRESETS[b.dataset.p].slice(); syncUI(); });
+$("invBtn").addEventListener("click", () => { S.inv = S.inv ? 0 : 1; syncUI(); });
+$("resetBtn").addEventListener("click", () => { Object.assign(S, clone(DEFAULTS)); U.preset = "base"; syncUI(); });
+const hold = $("holdBtn");
+hold.addEventListener("pointerdown", () => { fx.bypass = true; hold.classList.add("on"); });
+const release = () => { fx.bypass = false; hold.classList.remove("on"); };
+addEventListener("pointerup", release); hold.addEventListener("pointerleave", release);
+$("demoBtn").addEventListener("click", () => { U.file = null; U.name = ""; fx.setMedia({ type: "demo" }); });
+$("file").addEventListener("change", (e) => { loadFile(e.target.files[0]); e.target.value = ""; });
+$("playBtn").addEventListener("click", () => {
+  if (fx.media.type !== "video") return;
+  const v = fx.media.el;
+  if (v.paused) { v.play().catch(() => {}); $("playBtn").textContent = "Пауза"; } else { v.pause(); $("playBtn").textContent = "Играть"; }
+});
+$("restartBtn").addEventListener("click", () => { if (fx.media.type === "video") fx.media.el.currentTime = 0; });
+
+stage.addEventListener("dragover", (e) => { e.preventDefault(); stage.classList.add("over"); });
+stage.addEventListener("dragleave", (e) => { if (!stage.contains(e.relatedTarget)) stage.classList.remove("over"); });
+stage.addEventListener("drop", (e) => { e.preventDefault(); stage.classList.remove("over"); loadFile(e.dataTransfer.files[0]); });
+
+// ─── Экспорт ───
+const sheet = $("sheet");
+function openSheet(title, node, actions, note) {
+  $("sheetTitle").textContent = title;
+  const body = $("sheetBody"); body.replaceChildren(); if (node) body.append(node);
+  const row = $("sheetActions"); row.replaceChildren();
+  row.style.setProperty("--n", Math.max(1, actions.length));
+  actions.forEach((a, i) => {
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "btn" + (i === 0 ? " main" : "");
+    el.textContent = a.label;
+    el.addEventListener("click", () => (a.file ? saveFile(a.file, el, a.label) : a.onClick(el)));
+    row.append(el);
+  });
+  $("sheetNote").textContent = note || "";
+  sheet.hidden = false;
+}
+$("sheetClose").addEventListener("click", () => { sheet.hidden = true; });
+addEventListener("keydown", (e) => { if (e.key === "Escape") sheet.hidden = true; });
+// Внутри claude.ai файлы отдаются через capability downloads, на обычном сайте — ссылкой download.
+let DL = null;
+try { const p = window.claude && window.claude.use && window.claude.use("downloads"); if (p) p.then((d) => { DL = d; }).catch(() => {}); } catch (e) {}
+async function saveFile({ name, data }, btn, label) {
+  if (DL) {
+    try { await DL.save({ filename: name, data }); btn.textContent = "Сохранено"; }
+    catch (e) {
+      btn.textContent = label;
+      if (e && e.code === "rate_limited") $("sheetNote").textContent = "Окно сохранения уже открыто — подтвердите его или попробуйте ещё раз.";
+      else if (e && e.code !== "declined") $("sheetNote").textContent = "Сохранить не получилось (" + (e.code || "ошибка") + "). Откройте инструмент как файл .html на компьютере.";
+    }
+    return;
+  }
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+  const a = document.createElement("a"); a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function dataUrlToBlob(url) {
+  const [head, b64] = url.split(","); const bin = atob(b64); const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: head.slice(5, head.indexOf(";")) });
+}
+
+$("pngBtn").addEventListener("click", () => {
+  const url = fx.snapshot(); if (!url) return;
+  const img = document.createElement("img"); img.src = url; img.alt = "Кадр эффекта";
+  openSheet("Кадр PNG", img, [{ label: "Скачать PNG", file: { name: "human-frame.png", data: dataUrlToBlob(url) } }],
+    fx.canvas.width + "×" + fx.canvas.height + " px");
+});
+
+let recording = false;
+$("recBtn").addEventListener("click", () => {
+  if (recording) return;
+  if (!fx.canvas.captureStream || !window.MediaRecorder) {
+    openSheet("Видео", null, [], "Этот браузер не умеет записывать видео с canvas — попробуйте Chrome, Firefox или Safari 17+."); return;
+  }
+  const types = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+  const mime = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  const stream = fx.canvas.captureStream(60);
+  let rec;
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 16e6 } : undefined); }
+  catch (e) { openSheet("Видео", null, [], "Запись не запустилась: " + e.message); return; }
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    recording = false; clearInterval(timer); stream.getTracks().forEach((t) => t.stop());
+    $("recBtn").textContent = "Видео 6 с"; $("recBtn").disabled = false;
+    hint.classList.remove("rec"); hint.textContent = "Ведите курсором · клик — волна · перетащите фото или видео сюда";
+    const type = rec.mimeType || mime || "video/webm", ext = type.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(chunks, { type }), url = URL.createObjectURL(blob);
+    const v = document.createElement("video"); v.src = url; v.controls = true; v.loop = true; v.muted = true; v.autoplay = true; v.playsInline = true;
+    openSheet("Видео", v, [{ label: "Скачать ." + ext, file: { name: "human-loop." + ext, data: blob } }],
+      (blob.size / 1048576).toFixed(1) + " МБ · " + fx.canvas.width + "×" + fx.canvas.height + (ext === "webm" ? " · этот браузер пишет только webm, mp4 запишет Chrome или Safari" : ""));
+  };
+  recording = true; let left = 6;
+  $("recBtn").disabled = true; $("recBtn").textContent = "Запись… " + left;
+  hint.classList.add("rec"); hint.textContent = "● Идёт запись — двигайте курсором, всё попадёт в видео";
+  const timer = setInterval(() => { left -= 1; $("recBtn").textContent = "Запись… " + Math.max(left, 0); }, 1000);
+  rec.start(250);
+  setTimeout(() => rec.stop(), 6000);
+});
+
+function readDataUrl(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+}
+function imageDataUrl(srcCanvas) {
+  const k = Math.min(1, 1600 / Math.max(srcCanvas.width, srcCanvas.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(srcCanvas.width * k); c.height = Math.round(srcCanvas.height * k);
+  c.getContext("2d").drawImage(srcCanvas, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.88);
+}
+const SCRIPT_END = "</" + "script>";
+function embedBlock(style, cfg, media) {
+  return `<div class="human-fx" style="${style}"></div>\n<script>\n(function () {\n${HumanFX.toString()}\nHumanFX(document.currentScript.previousElementSibling, { config: ${JSON.stringify(cfg)}, media: ${JSON.stringify(media)} });\n})();\n${SCRIPT_END}`;
+}
+
+const escHtml = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function embedData() {
+  const cfg = {};
+  Object.keys(DEFAULTS).forEach((k) => { cfg[k] = typeof S[k] === "number" ? +S[k].toFixed(3) : S[k]; });
+  let media = { type: "demo" }, extra = "";
+  if (fx.media.type === "image") media = { type: "image", src: imageDataUrl(fx.media.el) };
+  if (fx.media.type === "video") {
+    if (U.file && U.file.size <= 5 * 1048576) media = { type: "video", src: await readDataUrl(U.file) };
+    else {
+      media = { type: "video", src: "video.mp4" };
+      extra = " Видео больше 5 МБ, поэтому в коде стоит ссылка video.mp4: загрузите ролик на сервер сайта и замените ссылку. Если ролик лежит на другом домене, серверу нужен CORS.";
+    }
+  }
+  return { cfg, media, extra, text: $("ovText").value.trim() };
+}
+function screenBlock(d) {
+  const opts = { config: d.cfg, media: d.media };
+  const fade = U.textMode === "fade";
+  if (d.text && !fade) opts.overlayText = d.text;
+  const srOnly = d.text && !fade ? `  <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${escHtml(d.text)}</h1>\n` : "";
+  const title = d.text && fade ? `  <!-- Заголовок — обычный HTML: оформляется своим CSS через класс human-fx-title, при скролле тает вместе с графикой -->
+  <h1 class="human-fx-title" style="position:absolute;inset:0;z-index:1;margin:0;display:grid;place-items:center;padding:24px;pointer-events:none;font-weight:500;font-size:clamp(28px,4.2vw,56px);line-height:1.08;letter-spacing:-.02em;text-align:center"><span style="background:#fff;color:#111;padding:.4em .5em;max-width:14em">${escHtml(d.text)}</span></h1>\n` : "";
+  return `<div class="human-fx-screen" style="position:fixed;inset:0;z-index:100">
+${srOnly}  <div class="human-fx" style="position:absolute;inset:0"></div>
+${title}</div>
+<script>
+(function () {
+${HumanFX.toString()}
+var screen = document.currentScript.previousElementSibling, el = screen.querySelector(".human-fx"), title = screen.querySelector(".human-fx-title");
+var LEN = ${U.scrollLen}; // сколько прокрутки уходит на растворение, в процентах высоты экрана
+var PAUSE = ${U.pause}; // пауза после растворения: столько прокрутки контент ещё стоит на месте, в процентах высоты экрана
+// контент сайта (следующий элемент после этого скрипта или .human-fx-content) стоит на месте, пока графика растворяется
+var me = document.currentScript;
+var hold = document.createElement("div"); hold.setAttribute("aria-hidden", "true"); hold.style.height = (LEN + PAUSE) + "svh";
+function holdContent() {
+  var content = document.querySelector(".human-fx-content") || me.nextElementSibling;
+  if (content && !hold.isConnected) { var wrap = document.createElement("div"); content.before(wrap); wrap.append(content, hold); content.style.position = "sticky"; content.style.top = "0"; }
+  update();
+}
+var OPTS = ${JSON.stringify(opts)};
+// движок и настройки доступны остальной странице (например, графике в футере)
+window.HumanFX = HumanFX; window.HUMAN_FX_OPTS = OPTS;
+var fx = HumanFX(el, Object.assign({ overlayEl: title }, OPTS));
+function update() {
+  var dist = innerHeight * LEN / 100;
+  var p = Math.min(1, Math.max(0, scrollY / Math.max(1, dist)));
+  fx.dissolve = p;
+  if (!fx.ok) el.style.opacity = String(1 - p);
+  screen.style.visibility = p >= 0.995 ? "hidden" : "";
+  screen.style.pointerEvents = p > 0.9 ? "none" : "";
+  if (title && !fx.ok) title.style.opacity = String(1 - p);
+}
+addEventListener("scroll", update, { passive: true });
+addEventListener("resize", update);
+update();
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", holdContent); else holdContent();
+})();
+${SCRIPT_END}`;
+}
+async function showEmbed() {
+  const d = await embedData();
+  const screen = U.embedMode === "screen";
+  const ratio = U.format === "fill" ? box.clientWidth + " / " + box.clientHeight : RATIO_CSS[U.format];
+  let snippet, page, note;
+  if (screen) {
+    snippet = "<!-- Human Tool · первый экран поверх сайта, растворяется при скролле -->\n" + screenBlock(d);
+    page = `<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Human Tool</title>\n<style>body{margin:0;background:#0D0E10;color:#e8e8e8;font:18px/1.5 "Helvetica Neue",Arial,sans-serif}main{max-width:720px;margin:0 auto;padding:12vh 20px 40vh}h2{font-size:40px;line-height:1.05;font-weight:500;margin:0 0 16px}</style>\n</head>\n<body>\n${screenBlock(d)}\n<main><h2>Здесь начинается сайт</h2><p>Пример контента: он сразу стоит сверху под графикой и проступает, пока она растворяется. Прокрутите вверх, чтобы графика собралась обратно.</p></main>\n</body>\n</html>\n`;
+    note = `${Math.round(snippet.length / 1024)} КБ. Вставьте код первым блоком внутри body, прямо перед контентом сайта. Графика лежит поверх сайта на весь экран, контент стоит на месте и проступает сквозь неё, пока она растворяется (${U.scrollLen}% высоты экрана прокрутки), потом ещё ${U.pause}% стоит на месте как пауза, дальше сайт скроллится как обычно. Если контент обёрнут не в один элемент сразу после кода, добавьте его обёртке класс human-fx-content. ${U.textMode === "fade" ? "Текст — обычный заголовок h1 поверх графики: курсор его не искажает, при скролле он тает стеклом вместе с графикой, оформляется своим CSS через класс human-fx-title." : "Текст рисуется шрифтом страницы и тает вместе с графикой, в HTML он остаётся заголовком h1."} Курсор работает и здесь.${d.extra}`;
+  } else {
+    snippet = "<!-- Human Tool · эмбед -->\n" + embedBlock(`position:relative;width:100%;aspect-ratio:${ratio};overflow:hidden;border-radius:4px`, d.cfg, d.media);
+    page = `<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Human Tool</title>\n<style>html,body{margin:0;height:100%;background:#0D0E10}</style>\n</head>\n<body>\n${embedBlock("position:relative;width:100%;height:100%;overflow:hidden", d.cfg, d.media)}\n</body>\n</html>\n`;
+    note = `${Math.round(snippet.length / 1024)} КБ. Вставьте код в HTML страницы или в блок Embed/HTML конструктора: блок растягивается по ширине контейнера с пропорциями ${ratio}. Курсор работает, вне экрана анимация на паузе. Файл .html — та же страница целиком, её можно подключить через iframe.${d.extra}`;
+  }
+  const wrap = document.createElement("div");
+  const modes = document.createElement("div"); modes.className = "btns mode";
+  [["block", "Блок на странице"], ["screen", "Первый экран"]].forEach(([m, label]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    b.classList.toggle("on", U.embedMode === m);
+    b.addEventListener("click", () => { if (U.embedMode !== m) { U.embedMode = m; showEmbed(); } });
+    modes.append(b);
+  });
+  const ta = document.createElement("textarea"); ta.readOnly = true; ta.value = snippet; ta.spellcheck = false;
+  ta.setAttribute("aria-label", "Код эмбеда");
+  wrap.append(modes, ta);
+  openSheet("Код для сайта", wrap, [
+    { label: "Копировать код", onClick: async (btn) => {
+      try { await navigator.clipboard.writeText(snippet); btn.textContent = "Скопировано"; }
+      catch (e) { ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {} btn.textContent = ok ? "Скопировано" : "Код выделен — Ctrl/⌘+C"; }
+    } },
+    { label: "Скачать .html", file: { name: screen ? "human-fx-screen.html" : "human-fx.html", data: new Blob([page], { type: "text/html" }) } }
+  ], note);
+}
+$("embedBtn").addEventListener("click", showEmbed);
+
+syncUI(); layout();
+}
+</script>
