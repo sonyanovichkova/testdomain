@@ -1,0 +1,481 @@
+<!-- Human — страница «Направления» (список направлений). Открывается по клику на «Направления» в шапке. Лежит рядом с index.html: шрифт и файлы карточек (hl-…) — относительно неё. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Направления — Human</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* шрифт Suisse Intl: файл SuisseIntl-Regular.woff2 лежит в одной папке с index.html */
+@font-face{font-family:"Suisse Intl";src:url("SuisseIntl-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+
+:root{color-scheme:dark;--bg:#0d0e10;--ink:#fff;--dim:#8b8b8e;--pill:#232428;--card:#a9655a;--glow:#f2695a;--fs:1rem;--fs-s:calc(var(--fs)*.8);--fs-l:calc(var(--fs)*1.25);--fs-xl:calc(var(--fs)*1.25*5/3);--pad:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-left,0rem))}
+/* два размера шрифта на весь сайт, в rem:
+   --fs — основной, задан на body, его наследует весь текст;
+   --fs-s — фильтры, всегда 0.8 от основного (пропорция 5:4, как 20 и 16 в макете).
+   Чтобы уменьшить или увеличить всё сразу, меняйте только --fs.
+   Межбуквенное −3% (-.03em) задано на body и ещё раз на фильтрах, чтобы считалось от их размера.
+   Крупные размеры блока «О нас» — в той же пропорции к основному, что в макете (30 и 50 к 20). */
+*{box-sizing:border-box;min-width:0}
+/* скроллбар скрыт, прокрутка работает как обычно */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.25 "Suisse Intl","Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+
+
+.page{padding-left:var(--pad);padding-right:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem))}
+.site-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;padding-top:clamp(1.5rem,2.6vw,3.125rem)}
+.site-header nav{display:contents}
+.logo{display:block;line-height:0}
+.logo svg{display:block;height:clamp(24px,2vw,40px);width:auto}
+.glow-on:not([data-glow=frame]){color:transparent!important}
+.logo.glow-on svg{opacity:0}
+[data-glow=frame].glow-on{border-color:transparent}
+
+.filters{display:flex;flex-wrap:wrap;gap:0.5rem;list-style:none;margin:clamp(4.5rem,10.6vw,12.75rem) 0 0;padding:0}
+.filters button{font:inherit;font-size:var(--fs-s);letter-spacing:-.03em;color:var(--ink);background:transparent;border:1px solid #fff;border-radius:999px;padding:0.5rem 0.875rem;cursor:pointer}
+.filters button[aria-pressed=true]{background:#e6e6e6;color:#111}
+.filters button:focus-visible,.card:focus-visible,.all:focus-visible,.site-header a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+.grid{list-style:none;margin:2.25rem 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:clamp(1rem,2.25vw,2.6875rem);row-gap:clamp(1.75rem,2vw,2.375rem)}
+.card{display:block}
+.thumb{display:block;aspect-ratio:6/7;background:var(--card);border-radius:3px;overflow:hidden}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
+/* несколько фото в карточке: видно только одно, каждое наведение показывает следующее */
+.thumb:has(img,video){background:none}
+/* видео с заглушкой: картинка лежит поверх и прячется, только когда видео реально пошло */
+.thumb[data-video]{position:relative}
+.thumb[data-video] .cover{position:absolute;inset:0}
+.thumb[data-video].playing .cover{visibility:hidden}
+@media (hover:none){.thumb[data-video] .cover{display:none}} /* на телефоне видео без заглушки */
+.thumb[data-slides]{position:relative}
+.thumb[data-slides] img{position:absolute;inset:0;visibility:hidden}
+.thumb[data-slides] img.on{visibility:visible}
+.thumb[data-slides] img.top{z-index:1}
+.card .title{display:block;margin-top:1rem}
+.card .client{display:block;color:var(--dim)}
+.all{position:relative;aspect-ratio:6/7;display:grid;place-items:center;color:var(--ink);border:1px solid #fff;border-radius:3px;overflow:hidden}
+/* по наведению внутри вырастает графика первого экрана (как в конце страницы), текст остаётся поверх */
+.all-fx{position:absolute;inset:0;visibility:hidden}
+.all-label{position:relative;z-index:1;pointer-events:none}
+
+/* ── логотип и текст первого экрана: поверх графики, не искажаются, гаснут при скролле ── */
+.hero-overlay{position:absolute;top:0;left:0;right:0;height:100vh;height:100svh;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1rem,2vw,2rem);padding:1.5rem var(--pad);text-align:center;color:#fff;pointer-events:none}
+.hero-logo svg,.hero-logo img{display:block;width:min(35vw,450px);height:auto}
+.hero-text{position:absolute;left:var(--pad);right:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem));bottom:calc(clamp(1.5rem,3vw,3.125rem) + env(safe-area-inset-bottom,0rem));margin:0 auto;max-width:32em}
+.hero-logo:empty,.hero-text:empty{display:none}
+
+/* ── О нас ── */
+.cols4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:clamp(1rem,2.25vw,2.6875rem)}
+.about{min-height:100svh;align-content:center;padding-block:clamp(3.75rem,8vw,8.75rem)}
+.about-link{grid-column:1 / 3;align-self:start;font-size:var(--fs-l);letter-spacing:-.03em;line-height:1.25}
+.about-text{grid-column:3 / 5;margin:0;font-size:var(--fs-xl);letter-spacing:-.03em;line-height:1.05;font-weight:400}
+
+/* ── футер: прилипает к низу экрана, а при дальнейшем скролле снизу вырастает графика первого экрана ── */
+.end-fx{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:5;pointer-events:none;visibility:hidden}
+.site-footer{position:sticky;z-index:6;padding-block:clamp(2rem,3vw,3.125rem) clamp(1.25rem,2vw,1.875rem);row-gap:1.75rem}
+.site-footer .f-logo{grid-column:1 / 3;grid-row:1;align-self:start;line-height:0}
+.site-footer .f-logo svg{height:var(--fs);width:auto}
+.f-col{display:flex;flex-direction:column;gap:1.3em}
+.f-col h3{margin:0 0 .1em;font-size:var(--fs-s);font-weight:400;letter-spacing:-.03em}
+.f-col p{margin:0}
+/* © стоит под логотипом и заканчивается на одной линии с последней строкой контактов */
+.f-copy{grid-column:1 / 3;grid-row:1;align-self:last baseline;margin:0;font-size:var(--fs-s);letter-spacing:-.03em}
+.f-contacts{align-self:last baseline}
+.end-runway{height:200svh} /* высоту подбирает скрипт «ГРАФИКА В КОНЦЕ СТРАНИЦЫ» (LEN — длина вырастания в экранах) */
+
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+.cols4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid{grid-template-columns:1fr} /* на телефоне по одному проекту в ряд */
+.about-link,.about-text{grid-column:1 / -1}
+.about-text{margin-top:1.2em}
+.site-footer .f-logo{grid-column:1 / -1}
+.f-copy{grid-column:1 / -1;grid-row:auto;align-self:auto;margin-top:clamp(1.5rem,3vw,3rem)}
+.f-contacts{align-self:auto}
+.logo{flex-basis:100%}
+.card .title{margin-top:0.625rem}
+}
+
+/* ═══════════════ СТРАНИЦА «ПРОЕКТЫ» ═══════════════ */
+/* шапка стоит на месте, пока фильтры при скролле не поднимутся к ней; дальше шапка и фильтры уезжают вместе.
+   Отступ между ними — как на главной, он внутри .head-zone: шапка «прилипает» только в пределах этого блока */
+.head-zone{padding-bottom:2rem} /* на таком расстоянии от шапки фильтры останавливаются, дальше едут вместе с ней */
+.head-zone::after{content:"";display:block;height:calc(clamp(4.5rem,10.6vw,12.75rem) - 2rem)} /* отступ как на главной; именно блок, а не padding — шапка прилипает только в пределах содержимого */
+.head-zone .site-header{position:sticky;top:0;z-index:4}
+.head-zone+.filters{margin-top:0}
+.projects-page .grid+.end .site-footer,.projects-page main+.end .site-footer{margin-top:clamp(5rem,10vw,10rem)}
+
+/* «Направления»: при наведении под пунктом выпадает столбик категорий; на телефоне открывается тапом */
+.nav-dd{position:relative}
+.nav-dd .dd{position:absolute;z-index:30;left:0;top:100%;margin:0;padding:0.5em 0 0;list-style:none;display:none;white-space:nowrap}
+.nav-dd:hover .dd,.nav-dd:has(:focus-visible) .dd,.nav-dd.open .dd{display:block} /* мышью — только пока курсор над пунктом; с клавиатуры — пока фокус внутри */
+.dd a{display:block;color:var(--dim);line-height:1.25}
+@media (hover:hover){.dd a:hover{color:var(--ink)}}
+.lang .dd{left:auto;right:0;text-align:right} /* у самого правого пункта столбик выравнивается по правому краю */
+</style>
+<style>
+/* ═══════════════ СТРАНИЦА «НАПРАВЛЕНИЯ» ═══════════════
+   чёрный фон, столбик направлений самым крупным размером; при наведении на пункт на весь экран — фото или видео из направления */
+.dirs-page{position:relative;z-index:1;min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+.dirs-page>nav{margin:auto 0} /* столбик по центру экрана по высоте */
+.dirs-list{list-style:none;margin:0;padding:clamp(3rem,6vw,6rem) 0}
+.dirs-list a{display:inline-block;font-size:min(calc(var(--fs)*5.5),13vw);line-height:1;letter-spacing:-.03em;padding:.04em 0}
+/* слой с медиа под текстом */
+.dirs-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+.dirs-bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s ease}
+.dirs-bg>.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.dirs-bg>*{transition:none}}
+</style>
+
+<!-- фон: по одному фото или видео на направление (data-for — какое направление). Файлы пока — из карточек проектов, замените на свои -->
+<div class="dirs-bg" aria-hidden="true">
+  <img data-for="events" src="hl-1.1.webp" alt="" decoding="async">
+  <img data-for="spaces" src="hl-3.3.webp" alt="" decoding="async">
+  <img data-for="design" src="hl-6.2.webp" alt="" decoding="async">
+  <video data-for="films" src="hl-2.mp4" poster="hl-2.webp" muted loop playsinline preload="metadata"></video>
+</div>
+
+<div class="page dirs-page">
+  <header class="site-header">
+    <a class="logo" href="index.html" aria-label="Human — на главную"><svg viewBox="0 0 290 39" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<path d="M26.8415 15.5963H24.6266C23.9966 15.5963 23.4863 15.0859 23.4863 14.4558V1.1405C23.4863 0.510372 22.9761 0 22.3461 0H1.14025C0.510262 0 0 0.510372 0 1.1405V37.5052C0 38.1353 0.510262 38.6457 1.14025 38.6457H22.3461C22.9761 38.6457 23.4863 38.1353 23.4863 37.5052V24.1899C23.4863 23.5598 23.9966 23.0494 24.6266 23.0494H26.8415C27.4715 23.0494 27.9818 23.5598 27.9818 24.1899V37.5052C27.9818 38.1353 28.492 38.6457 29.122 38.6457H50.3278C50.9578 38.6457 51.4681 38.1353 51.4681 37.5052V1.1405C51.4681 0.510372 50.9578 0 50.3278 0H29.122C28.492 0 27.9818 0.510372 27.9818 1.1405V14.4558C27.9818 15.0859 27.4715 15.5963 26.8415 15.5963Z" fill="white"/>
+<path d="M288.86 0H269.589C268.959 0 268.449 0.510372 268.449 1.1405V12.3943C268.449 13.053 267.517 13.187 267.332 12.554L263.908 0.821158C263.766 0.333595 263.321 0 262.813 0H237.984C237.355 0 236.844 0.510372 236.844 1.1405V37.5052C236.844 38.1353 237.355 38.6457 237.984 38.6457H257.255C257.885 38.6457 258.395 38.1353 258.395 37.5052V23.0922C258.395 22.445 259.301 22.2996 259.507 22.9126L264.473 37.8645C264.626 38.3321 265.063 38.6457 265.556 38.6457H288.86C289.49 38.6457 290 38.1353 290 37.5052V1.1405C290 0.510372 289.49 0 288.86 0Z" fill="white"/>
+<path d="M81.5109 31.1926H79.296C78.666 31.1926 78.1558 30.6822 78.1558 30.0521V1.1405C78.1558 0.510372 77.6455 0 77.0155 0H55.8097C55.1797 0 54.6694 0.510372 54.6694 1.1405V29.8069C54.6694 34.6882 58.6261 38.6457 63.5064 38.6457H97.3006C102.181 38.6457 106.138 34.6882 106.138 29.8069V1.1405C106.138 0.510372 105.627 0 104.997 0H83.7914C83.1614 0 82.6512 0.510372 82.6512 1.1405V30.0521C82.6512 30.6822 82.1409 31.1926 81.5109 31.1926Z" fill="white"/>
+<path d="M182.232 8.83885V37.5052C182.232 38.1353 182.742 38.6457 183.372 38.6457H204.578C205.208 38.6457 205.718 38.1353 205.718 37.5052V29.8924C205.718 29.2623 206.229 28.7519 206.859 28.7519H209.073C209.703 28.7519 210.214 29.2623 210.214 29.8924V37.5052C210.214 38.1353 210.724 38.6457 211.354 38.6457H232.56C233.19 38.6457 233.7 38.1353 233.7 37.5052V8.83885C233.7 3.95752 229.743 0 224.863 0H191.069C186.189 0 182.232 3.95752 182.232 8.83885ZM205.718 20.1583V8.59364C205.718 7.96352 206.229 7.45314 206.859 7.45314H209.073C209.703 7.45314 210.214 7.96352 210.214 8.59364V20.1611C210.214 20.7913 209.703 21.3016 209.073 21.3016H206.859C206.229 21.3016 205.718 20.7913 205.718 20.1611V20.1583Z" fill="white"/>
+<path d="M147.075 0.946612L144.729 14.5214C144.621 15.1515 143.714 15.1515 143.606 14.5214L141.26 0.946612C141.166 0.399174 140.69 0 140.137 0H110.47C109.84 0 109.33 0.510372 109.33 1.1405V37.5052C109.33 38.1353 109.84 38.6457 110.47 38.6457H130.658C131.288 38.6457 131.799 38.1353 131.799 37.5052V20.4006C131.799 19.7249 132.765 19.6108 132.922 20.2666L137.129 37.7704C137.252 38.2836 137.711 38.6457 138.238 38.6457H150.097C150.624 38.6457 151.083 38.2836 151.206 37.7704L155.416 20.2581C155.573 19.6023 156.539 19.7163 156.539 20.3921V37.5052C156.539 38.1353 157.05 38.6457 157.68 38.6457H177.868C178.498 38.6457 179.008 38.1353 179.008 37.5052V1.1405C179.008 0.510372 178.498 0 177.868 0H148.198C147.643 0 147.169 0.399174 147.075 0.946612Z" fill="white"/>
+</svg></a>
+    <nav aria-label="Основное меню">
+      <a href="projects.html" data-glow>Проекты</a>
+      <div class="nav-dd">
+        <a href="directions.html" data-glow aria-haspopup="true" aria-expanded="false" aria-current="page">Направления</a>
+        <ul class="dd">
+          <li><a href="direction.html#events">События</a></li>
+          <li><a href="direction.html#spaces">Пространства</a></li>
+          <li><a href="direction.html#design">Дизайн</a></li>
+          <li><a href="direction.html#films">Фильмы</a></li>
+        </ul>
+      </div>
+      <a href="about.html" data-glow>О нас</a>
+      <!-- язык: активный показан, остальные — по наведению. Пока без переключения -->
+      <div class="nav-dd lang">
+        <a href="#" data-glow aria-haspopup="true" aria-expanded="false" aria-label="Язык: русский">RU</a>
+        <ul class="dd">
+          <li><a href="#" lang="en" hreflang="en" data-lang="en">EN</a></li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <nav aria-label="Направления">
+    <ul class="dirs-list">
+      <li><a href="direction.html#events" data-glow data-dir="events">События</a></li>
+      <li><a href="direction.html#spaces" data-glow data-dir="spaces">Пространства</a></li>
+      <li><a href="direction.html#design" data-glow data-dir="design">Дизайн</a></li>
+      <li><a href="direction.html#films" data-glow data-dir="films">Фильмы</a></li>
+    </ul>
+  </nav>
+</div>
+
+<script>
+// наведение на направление: на весь экран его фото или видео; на телефоне (наведения нет) фон не показывается
+(function () {
+  if (matchMedia("(hover: none)").matches) return;
+  var layers = document.querySelectorAll(".dirs-bg>[data-for]");
+  function show(key) {
+    layers.forEach(function (m) {
+      var on = m.dataset.for === key;
+      m.classList.toggle("on", on);
+      if (m.tagName === "VIDEO") { if (on) m.play().catch(function () {}); else m.pause(); }
+    });
+  }
+  document.querySelectorAll(".dirs-list a").forEach(function (a) {
+    a.addEventListener("pointerenter", function () { show(a.dataset.dir); });
+    a.addEventListener("focus", function () { show(a.dataset.dir); });
+    a.addEventListener("pointerleave", function () { show(null); });
+    a.addEventListener("blur", function () { show(null); });
+  });
+})();
+</script>
+
+<!-- «Направления»: на телефоне наведения нет — первый тап открывает столбик, тап мимо закрывает -->
+<script>
+// переключение языка пока не подключено: ссылки только показывают, какие языки будут
+document.querySelectorAll(".lang a").forEach(function (a) { a.addEventListener("click", function (e) { if (!a.closest(".nav-dd.open") || a.parentElement.closest(".dd")) e.preventDefault(); }); });
+document.querySelectorAll(".nav-dd").forEach(function (dd) {
+  var a = dd.querySelector(":scope > a");
+  a.addEventListener("click", function (e) {
+    if (!matchMedia("(hover: none)").matches) return;
+    e.preventDefault(); dd.classList.toggle("open"); a.setAttribute("aria-expanded", String(dd.classList.contains("open")));
+  });
+});
+document.addEventListener("click", function (e) {
+  document.querySelectorAll(".nav-dd.open").forEach(function (dd) { if (!dd.contains(e.target)) { dd.classList.remove("open"); dd.querySelector(":scope > a").setAttribute("aria-expanded", "false"); } });
+});
+</script>
+
+<!-- ═══════════════ ТЕРМО-СВЕЧЕНИЕ ПО НАВЕДЕНИЮ ═══════════════
+     Эффект «Organic Thermal Dissolve» из генератора: с краёв слова (каждый раз на случайную длину) буквы оплавляются —
+     их копия съезжает, размывается, заливается красным с аккуратной серо-зелёной обводкой и ложится поверх текста.
+     Работает на любом элементе с атрибутом data-glow: все ховеры сайта (меню, фильтры, карточки, «Смотреть все», «О нас», футер).
+     Срабатывает при наведении на ближайшую ссылку или кнопку вокруг элемента. Цвета ореола — в GLOW.stops (снаружи → внутрь).
+-->
+<script>
+(function () {
+  if (!matchMedia("(hover: hover)").matches) return; // на тач-экранах наведения нет
+  const GLOW = {
+    glow: "#c8140e",   // мягкое красное свечение снаружи
+    fill: "#ed1c1c",   // заливка оплавленных букв
+    core: "#e25d46",   // заливка в самой плотной части
+    line: "#a8a68f",   // аккуратная серо-зелёная обводка по контуру букв — за счёт неё текст читается
+    pad: 1.6,          // запас вокруг текста под эффект, в em
+    side: [0.08, 0.3],  // как далеко эффект заходит с каждого края слова: случайно от и до, доля длины
+    shift: 0.22,       // насколько оплавленная копия букв съезжает, в em
+    expand: 0.05,      // насколько она расползается (ступенчатые повторы контура), в em
+    blur: 0.11,        // размытие оплавленных букв, в em
+    inTime: 0.8,       // появление, с
+    outTime: 0.5,      // исчезновение, с
+    grain: 0.1
+  };
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const FS = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D T; uniform vec3 ink, cGlow, cFill, cCore, cLine;
+uniform float prog, time, lb, grain; uniform vec2 asp, em;
+uniform vec2 rExp, rShift; uniform vec2 span, sides; uniform float seed, lodB, gain; uniform vec4 spotA, spotB; uniform float puff, puffGain;
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<3;i++){ s+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return s/.875; }
+float tapA(vec2 uv, float lod){
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return 0.;
+  if (lod < .15) return texture(T, uv).a;
+  vec2 ts = 1./vec2(textureSize(T,0)); float r = exp2(lod)*1.2, l = lod*.85;
+  float a = textureLod(T, uv, l).a;
+  for (int i=0;i<6;i++){ float an=float(i)*2.39996+lod; float rr=sqrt((float(i)+.5)/6.)*r; a += textureLod(T, uv+vec2(cos(an),sin(an))*rr*ts, l).a; }
+  return a/7.;
+}
+void main(){
+  vec2 q = v*asp/em.y;                      // координаты в em, чтобы рисунок не зависел от длины слова
+  float orig = texture(T, v).a;
+  // эффект заходит с левого и правого края слова на случайную долю (sides), граница рваная и шевелится
+  float xr = (v.x - span.x) / (span.y - span.x);
+  float wob = (fbm(q*.7 + vec2(seed, time*.08)) - .5)*.35;
+  float wob2 = (fbm(q*.7 + vec2(seed+9., -time*.08)) - .5)*.35;
+  float s = .12, fl = sides.x*prog, fr = sides.y*prog;
+  float mL = 1. - smoothstep(fl - s, fl + s, xr + wob + s*(1.-prog));
+  float mR = 1. - smoothstep(fr - s, fr + s, 1. - xr + wob2 + s*(1.-prog));
+  float affect = max(mL, mR) * smoothstep(0., .15, prog);
+  // режим «пятен» (самопроизвольные вспышки логотипа): эффект растёт из одной-двух случайных точек на периметре
+  if (spotA.w > .5) {
+    float dA = length((v - spotA.xy)/em) + wob*3., dB = length((v - spotB.xy)/em) + wob2*3.;
+    float a1 = 1. - smoothstep(spotA.z*prog - .6, spotA.z*prog + .6, dA);
+    float a2 = spotB.w > .5 ? 1. - smoothstep(spotB.z*prog - .6, spotB.z*prog + .6, dB) : 0.;
+    affect = max(a1, a2) * smoothstep(0., .15, prog);
+  }
+  if (affect < .00001) { o = vec4(ink*orig, orig); return; }
+  // оплавленная копия букв: съезжает, размывается и расползается ступенчатыми повторами контура
+  vec2 flow = vec2(fbm(q*.9 + seed + time*.15), fbm(q*.9 + seed + vec2(7.,3.) - time*.13))*2. - 1.;
+  vec2 uv = v + flow*rShift*affect;
+  float lod = affect*lodB;
+  float fluid = tapA(uv, lod), fsum = fluid;
+  for (int i=0;i<20;i++){ float an=float(i)*.3141593; float t = tapA(uv + vec2(cos(an),sin(an))*rExp*affect, lod); fluid = max(fluid, t); fsum += t; }
+  // крупный текст: вместо «максимума» (повторяет буквы) — среднее, это гладкое поле, его граница — округлые пухлые пятна
+  fluid = mix(fluid, fsum/21.*puffGain, puff);
+  float d = min(1., fluid*gain);
+  // раскраска без белого: снаружи мягкое свечение, внутри красная заливка, по контуру — тонкая обводка
+  vec3 mc = mix(cGlow, cFill, smoothstep(.12, .46, d));
+  mc = mix(mc, cCore, smoothstep(.65, .98, d));
+  float lw = max(fwidth(d)*1.1, .012);
+  float line = 1. - smoothstep(lw*.6, lw*1.6, abs(d - .5));
+  mc = mix(mc, cLine, line);
+  mc = clamp(mc + (hash(gl_FragCoord.xy + time*37.) - .5)*grain, 0., 1.);
+  float tr = smoothstep(0., .05, affect);
+  float mA = smoothstep(.07, .36, d)*tr;
+  // копия ложится поверх чёткого текста и полностью его перекрывает
+  float a = mA + orig*(1. - mA);
+  vec3 col = (mc*mA + ink*orig*(1. - mA)) / max(a, 1e-4);
+  o = vec4(col*a, a);
+}`;
+  const VS = `#version 300 es
+layout(location=0) in vec2 a; out vec2 v; void main(){ v=a*.5+.5; gl_Position=vec4(a,0.,1.); }`;
+  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+  const cssRgb = (s) => { const m = s.match(/[\d.]+/g) || [255, 255, 255]; return [m[0] / 255, m[1] / 255, m[2] / 255]; };
+
+  // один общий WebGL-контекст на все элементы: браузер держит ограниченное число контекстов,
+  // поэтому эффект рисуется здесь и копируется на маленький 2D-холст каждого элемента
+  let R = null;
+  function renderer() {
+    if (R !== null) return R;
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
+    if (!gl) return (R = false);
+    const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram();
+    try { gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); }
+    catch (e) { console.error(e); return (R = false); }
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return (R = false);
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const U = {}, u = (n) => (n in U ? U[n] : (U[n] = gl.getUniformLocation(prog, n)));
+    return (R = { canvas, gl, prog, u });
+  }
+  function setup(el) {
+    const r = renderer(); if (!r) return null;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.cssText = "position:absolute;pointer-events:none;z-index:1;display:none";
+    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    el.append(canvas);
+    return { el, canvas, ctx: canvas.getContext("2d"), gl: r.gl, prog: r.prog, u: r.u, tex: r.gl.createTexture(), p: 0, target: 0, t: Math.random() * 50, running: false, ink: [1, 1, 1], seed: 0, sides: [.3, .3], css: { w: 1, h: 1, fs: 16 } };
+  }
+
+  // текст ссылки переносится в текстуру ровно там, где он стоит на странице
+  // svg (логотип) заранее превращается в картинку, чтобы его можно было нарисовать в текстуру
+  const svgImgs = new WeakMap();
+  function svgImage(svg) {
+    let im = svgImgs.get(svg); if (im) return im;
+    const r = svg.getBoundingClientRect(), c = svg.cloneNode(true);
+    c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", Math.max(1, r.width)); c.setAttribute("height", Math.max(1, r.height));
+    im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    svgImgs.set(svg, im); return im;
+  }
+  function raster(G) {
+    const { el, canvas, gl, tex } = G;
+    const cs = getComputedStyle(el), fs = parseFloat(el.dataset.glowFs) || parseFloat(cs.fontSize), pad = GLOW.pad * fs; // data-glow-fs — «размер», от которого считается сила ореола (у логотипа шрифта нет)
+    const r = el.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = r.width + pad * 2, H = r.height + pad * 2;
+    Object.assign(canvas.style, { left: -pad - (parseFloat(cs.borderLeftWidth) || 0) + "px", top: -pad - (parseFloat(cs.borderTopWidth) || 0) + "px", width: W + "px", height: H + "px" });
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    G.css = { w: W, h: H, fs }; G.ink = cssRgb(cs.color);
+    const c = document.createElement("canvas"); c.width = canvas.width; c.height = canvas.height;
+    const g = c.getContext("2d"); g.scale(dpr, dpr); g.fillStyle = "#fff";
+    if (el.dataset.glow === "frame") { // у кнопок фильтров ореол растёт из тонкой рамки, текст не трогаем
+      const bw = parseFloat(cs.borderTopWidth) || 1, br = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.height / 2);
+      g.strokeStyle = "#fff"; g.lineWidth = bw; g.beginPath();
+      g.roundRect(pad + bw / 2, pad + bw / 2, r.width - bw, r.height - bw, Math.max(0, br - bw / 2)); g.stroke();
+      G.ink = cssRgb(cs.borderTopColor);
+    }
+    const walker = document.createTreeWalker(el.dataset.glow === "frame" ? document.createElement("i") : el, NodeFilter.SHOW_TEXT), range = document.createRange();
+    let x0 = el.dataset.glow === "frame" ? 0 : Infinity, x1 = el.dataset.glow === "frame" ? r.width : -Infinity; // реальные границы текста: блок может быть шире строки
+    const svg = el.querySelector("svg"), svgIm = svg && svgImage(svg); // логотип: рисуется картинкой
+    if (svgIm && svgIm.complete && svgIm.naturalWidth) {
+      const sb = svg.getBoundingClientRect();
+      g.drawImage(svgIm, sb.left - r.left + pad, sb.top - r.top + pad, sb.width, sb.height);
+      x0 = Math.min(x0, sb.left - r.left); x1 = Math.max(x1, sb.right - r.left);
+    }
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const ps = getComputedStyle(n.parentElement), fz = parseFloat(ps.fontSize);
+      g.font = ps.fontStyle + " " + ps.fontWeight + " " + fz + "px " + ps.fontFamily;
+      if ("letterSpacing" in g) g.letterSpacing = ps.letterSpacing === "normal" ? "0px" : ps.letterSpacing;
+      const m = g.measureText("Hg"), asc = m.fontBoundingBoxAscent || fz * .8, desc = m.fontBoundingBoxDescent || fz * .2;
+      const re = /\S+/g; let mt;
+      while ((mt = re.exec(n.data))) {
+        range.setStart(n, mt.index); range.setEnd(n, mt.index + mt[0].length);
+        const b = range.getClientRects()[0]; if (!b) continue;
+        x0 = Math.min(x0, b.left - r.left); x1 = Math.max(x1, b.right - r.left);
+        g.fillText(mt[0], b.left - r.left + pad, b.top - r.top + pad + (b.height - asc - desc) / 2 + asc);
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    G.lb = Math.log2(dpr); G.dpr = dpr;
+    G.box = [pad / W, pad / H, (pad + r.width) / W, (pad + r.height) / H]; // рамка элемента внутри холста (0…1)
+    if (!(x1 > x0)) { x0 = 0; x1 = r.width; }
+    G.span = [(x0 + pad) / W, (x1 + pad) / W];
+  }
+
+  function draw(G) {
+    const { gl, u, css } = G, w = G.canvas.width, h = G.canvas.height, sc = R.canvas;
+    if (sc.width < w || sc.height < h) { sc.width = Math.max(sc.width, w); sc.height = Math.max(sc.height, h); }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(G.prog);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.tex); gl.uniform1i(u("T"), 0);
+    gl.uniform3f(u("ink"), ...G.ink);
+    gl.uniform3f(u("cGlow"), ...rgb(GLOW.glow)); gl.uniform3f(u("cFill"), ...rgb(GLOW.fill)); gl.uniform3f(u("cCore"), ...rgb(GLOW.core)); gl.uniform3f(u("cLine"), ...rgb(GLOW.line));
+    const ease = G.p * G.p * (3 - 2 * G.p);
+    gl.uniform1f(u("prog"), ease); gl.uniform1f(u("time"), G.t); gl.uniform1f(u("lb"), G.lb); gl.uniform1f(u("grain"), GLOW.grain);
+    gl.uniform2f(u("asp"), css.w / css.h, 1); gl.uniform2f(u("em"), css.fs / css.w, css.fs / css.h);
+    // у мелкого текста эффект относительно крупнее, иначе его не видно
+    const k = Math.min(2.2, Math.max(1, 40 / css.fs)), e = css.fs * k;
+    // крупный текст: красная масса пухлая и округлая — растекается вокруг и поверх букв, а не повторяет их форму
+    const big = Math.min(1, Math.max(0, (css.fs - 40) / 40)), puffBlur = 1 + 1 * big, puffExp = 1 + 2 * big;
+    gl.uniform1f(u("puff"), big); gl.uniform1f(u("puffGain"), 2.6);
+    gl.uniform2f(u("rExp"), GLOW.expand * puffExp * e / css.w, GLOW.expand * puffExp * e / css.h);
+    gl.uniform2f(u("rShift"), GLOW.shift * e / css.w, GLOW.shift * e / css.h);
+    const sA = G.spots ? G.spots[0] : [0, 0, 0, 0], sB = G.spots ? G.spots[1] : [0, 0, 0, 0]; gl.uniform4f(u("spotA"), sA[0], sA[1], sA[2], sA[3]); gl.uniform4f(u("spotB"), sB[0], sB[1], sB[2], sB[3]);
+    gl.uniform1f(u("seed"), G.seed); gl.uniform2f(u("span"), G.span[0], G.span[1]); gl.uniform2f(u("sides"), G.sides[0], G.sides[1]); // размытие в em переводится в уровень mip-карты; у мелкого текста тонкие штрихи — плотность подтягивается, чтобы сохранилась белая сердцевина
+    gl.uniform1f(u("lodB"), Math.log2(Math.max(1, GLOW.blur * puffBlur * e * G.dpr / 1.2)));
+    gl.uniform1f(u("gain"), 1.15 + 0.5 * (k - 1));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    G.ctx.clearRect(0, 0, w, h);
+    G.ctx.drawImage(sc, 0, sc.height - h, w, h, 0, 0, w, h); // WebGL рисует от нижнего края
+  }
+
+  function loop(G) {
+    if (G.running) return;
+    G.running = true;
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      const slow = G.css.fs > 40 ? 2 : 1; // на крупном тексте обводка растёт, тает и шевелится в два раза медленнее
+      const speed = 1 / ((G.target > G.p ? GLOW.inTime : GLOW.outTime) * slow);
+      G.p = G.target > G.p ? Math.min(G.target, G.p + dt * speed) : Math.max(G.target, G.p - dt * speed);
+      if (!reduce) G.t += dt / slow;
+      if (G.p <= 0 && G.target === 0) {
+        G.running = false; G.canvas.style.display = "none"; G.el.classList.remove("glow-on"); return;
+      }
+      draw(G);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  const inst = new WeakMap();
+  // случайные точки на периметре элемента (по длине сторон), 1 или 2 штуки
+  function randomSpots(G) {
+    const [x0, y0, x1, y1] = G.box, w = (x1 - x0) * G.css.w, h = (y1 - y0) * G.css.h;
+    const pick = () => {
+      let t = Math.random() * 2 * (w + h), x, y;
+      if (t < w) { x = x0 + t / w * (x1 - x0); y = y0; }
+      else if ((t -= w) < h) { x = x1; y = y0 + t / h * (y1 - y0); }
+      else if ((t -= h) < w) { x = x1 - t / w * (x1 - x0); y = y1; }
+      else { t -= w; x = x0; y = y1 - t / h * (y1 - y0); }
+      return [x, y, 0.6 + Math.random() * 0.7, 1]; // радиус пятна в «em» (data-glow-fs)
+    };
+    return [pick(), Math.random() < 0.5 ? pick() : [0, 0, 0, 0]];
+  }
+  function on(el, auto) {
+    let G = inst.get(el);
+    if (G === undefined) { G = setup(el); inst.set(el, G); }
+    if (!G) return;
+    if (G.p === 0) {
+      G.el.classList.remove("glow-on"); raster(G);
+      const side = el.dataset.glowSide ? el.dataset.glowSide.split(",").map(Number) : GLOW.side; // у логотипа ореол заходит меньше
+      const rnd = () => side[0] + Math.random() * (side[1] - side[0]);
+      G.sides = [rnd(), rnd()]; G.seed = Math.random() * 100; // новый рисунок на каждое наведение
+      G.spots = auto ? randomSpots(G) : null;
+    }
+    G.target = 1; G.canvas.style.display = "block"; draw(G); el.classList.add("glow-on");
+    loop(G);
+  }
+  function off(el) { const G = inst.get(el); if (G) { G.target = 0; loop(G); } }
+  // на телефоне (наведения нет) свечения по наведению нет вообще
+  if (!matchMedia("(hover: none)").matches) document.querySelectorAll("[data-glow]").forEach((el) => {
+    const trigger = el.closest("a, button") || el; // у карточки наведение на всю карточку, а светится её название
+    trigger.addEventListener("pointerenter", () => on(el));
+    trigger.addEventListener("pointerleave", () => off(el));
+    trigger.addEventListener("focus", () => on(el));
+    trigger.addEventListener("blur", () => off(el));
+  });
+})();
+</script>
+<!-- ═══════════════ /ТЕРМО-СВЕЧЕНИЕ ═══════════════ -->
