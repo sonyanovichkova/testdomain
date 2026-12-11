@@ -129,7 +129,7 @@ a{color:inherit;text-decoration:none}
 .p-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
 .p-stack{display:flex;flex-direction:column;gap:var(--gap)}
 
-.p-sec{margin-block:clamp(3.5rem,6.5vw,6.25rem)} /* воздух над и под текстовыми блоками */
+.p-sec{margin-block:clamp(3.5rem,6.5vw,6.25rem)}
 .p-sec h2{grid-column:1 / 3;margin:0;font-size:var(--fs-xl);font-weight:400;line-height:1.05;letter-spacing:-.03em;max-width:17em}
 .p-text{grid-column:3 / 5;max-width:35em;line-height:1.45}
 .p-text p{margin:0 0 1.45em}.p-text p:last-child{margin:0}
@@ -150,9 +150,12 @@ a{color:inherit;text-decoration:none}
 @media (max-width:640px){
 
 .p-hero-title h1,.p-lead,.p-sec h2,.p-text{grid-column:1 / -1}
+.p-lead{margin-top:2rem} /* телефон: перед лидом под фактами отступ вдвое больше */
 .p-sec{row-gap:1.25rem}
+.p-sec{margin-block:4.5rem} /* телефон: один отступ везде — как между лидом и видео */
 .p-pair{grid-template-columns:1fr}
-.cr{flex-direction:column;gap:.15em}
+.cr{flex-direction:column;gap:0}
+.cr-list{row-gap:1.5rem} /* телефон: роль вплотную к имени, между разными ролями — больше воздуха */
 .cr-role{text-align:center;max-width:none}
 }
 
@@ -162,6 +165,7 @@ a{color:inherit;text-decoration:none}
 .nav-dd:hover .dd,.nav-dd:has(:focus-visible) .dd,.nav-dd.open .dd{display:block} /* мышью — только пока курсор над пунктом; с клавиатуры — пока фокус внутри */
 .dd a{display:block;color:var(--dim);line-height:1.25}
 @media (hover:hover){.dd a:hover{color:var(--ink)}}
+@media (hover:none){.nav-dd:not(.lang) .dd{display:none!important}} /* на телефоне у «Направлений» выпадающего списка нет */
 .lang .dd{left:auto;right:0;text-align:right} /* у самого правого пункта столбик выравнивается по правому краю */
 
 /* ролик: свой курсор play / stop вместо стрелки */
@@ -173,6 +177,15 @@ a{color:inherit;text-decoration:none}
 .p-time{position:absolute;right:clamp(0.75rem,1.4vw,1.25rem);bottom:clamp(0.75rem,1.4vw,1.25rem);font-size:var(--fs);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff;pointer-events:none;opacity:0;transition:opacity .2s} /* отсчёт: прошло / всего — виден только пока видео играет */
 .p-player.playing .p-time{opacity:1}
 @media (hover:none){.p-cursor{opacity:1}.p-player.playing .p-cursor{opacity:0}} /* на телефоне: значок play по центру, пока видео стоит */
+
+/* телефон: логотип в шапке на всю ширину; при скролле вверх сверху выезжает копия шапки, при скролле вниз уезжает */
+.header-float{display:none}
+@media (max-width:640px){
+.site-header .logo svg{width:100%;height:auto}
+.header-float{display:block;position:fixed;z-index:90;top:0;left:0;right:0;background:var(--bg);padding-left:var(--pad);padding-right:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem));padding-bottom:1rem;transform:translateY(-100%);transition:transform .3s ease}
+.header-float.on{transform:none}
+.header-float.instant{transition:none} /* у самого верха копия исчезает мгновенно: под ней ровно на том же месте уже стоит настоящая шапка */
+}
 </style>
 
 <!-- ═══ ОБЛОЖКА: фото на весь экран, шапка и название лежат на нём (с тенью) ═══ -->
@@ -871,6 +884,36 @@ document.querySelectorAll(".p-player").forEach(function (box) {
 });
 </script>
 
+<!-- телефон: шапка появляется при скролле вверх и прячется при скролле вниз (копия настоящей шапки, закреплённая сверху) -->
+<script>
+(function () {
+  var mq = matchMedia("(max-width: 640px)"), orig = document.querySelector(".site-header");
+  if (!orig) return;
+  var bar = document.createElement("div"); bar.className = "header-float";
+  var copy = orig.cloneNode(true); copy.classList.remove("on-photo");
+  copy.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
+  copy.querySelectorAll(".nav-dd.lang > a").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); a.parentElement.classList.toggle("open"); });
+  });
+  copy.querySelectorAll(".lang .dd a").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+  bar.appendChild(copy); document.body.appendChild(bar);
+  var shown = false, lastY = scrollY;
+  function set(v) { if (v === shown) return; shown = v; bar.classList.toggle("on", v); bar.inert = !v; bar.setAttribute("aria-hidden", String(!v)); }
+  set(true); set(false);
+  addEventListener("scroll", function () {
+    var y = scrollY, dy = y - lastY; lastY = y;
+    if (!mq.matches) { set(false); return; }
+    var r = orig.getBoundingClientRect();
+    if (r.top >= -0.5) { // настоящая шапка стоит на своём месте — копия (того же размера) просто пропадает, без скачка
+      if (shown) { bar.classList.add("instant"); set(false); requestAnimationFrame(function () { requestAnimationFrame(function () { bar.classList.remove("instant"); }); }); }
+      return;
+    }
+    if (dy < -4 && r.bottom <= 0) set(true); // показываем, только когда настоящая шапка целиком ушла за экран
+    else if (dy > 4) set(false);
+  }, { passive: true });
+})();
+</script>
+
 <!-- «Направления»: на телефоне наведения нет — первый тап открывает столбик, тап мимо закрывает -->
 <script>
 // переключение языка пока не подключено: ссылки только показывают, какие языки будут
@@ -878,7 +921,7 @@ document.querySelectorAll(".lang a").forEach(function (a) { a.addEventListener("
 document.querySelectorAll(".nav-dd").forEach(function (dd) {
   var a = dd.querySelector(":scope > a");
   a.addEventListener("click", function (e) {
-    if (!matchMedia("(hover: none)").matches) return;
+    if (!matchMedia("(hover: none)").matches || !dd.classList.contains("lang")) return; // «Направления» на телефоне просто ведут на страницу направлений
     e.preventDefault(); dd.classList.toggle("open"); a.setAttribute("aria-expanded", String(dd.classList.contains("open")));
   });
 });

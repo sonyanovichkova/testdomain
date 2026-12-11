@@ -111,7 +111,31 @@ a{color:inherit;text-decoration:none}
 .nav-dd:hover .dd,.nav-dd:has(:focus-visible) .dd,.nav-dd.open .dd{display:block} /* мышью — только пока курсор над пунктом; с клавиатуры — пока фокус внутри */
 .dd a{display:block;color:var(--dim);line-height:1.25}
 @media (hover:hover){.dd a:hover{color:var(--ink)}}
+@media (hover:none){.nav-dd:not(.lang) .dd{display:none!important}} /* на телефоне у «Направлений» выпадающего списка нет */
 .lang .dd{left:auto;right:0;text-align:right} /* у самого правого пункта столбик выравнивается по правому краю */
+
+/* строка фильтров: слева фильтры, справа сортировка; активный способ — белый, остальное серое, как клиент в карточке */
+.filter-row{display:flex;justify-content:space-between;align-items:center;gap:0.75rem 1.5rem;flex-wrap:wrap}
+.head-zone+.filter-row{margin-top:0}
+.filter-row .filters{margin:0}
+.sort{font-size:var(--fs);letter-spacing:-.03em;color:var(--dim)} /* как подпись «Чем занимаемся» на странице «О нас» */
+.sort button{appearance:none;background:none;border:0;padding:0;font:inherit;letter-spacing:inherit;color:var(--dim);cursor:pointer}
+.sort button[aria-pressed=true]{color:var(--ink)}
+.sort button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* телефон: логотип в шапке на всю ширину; при скролле вверх сверху выезжает копия шапки, при скролле вниз уезжает */
+.header-float{display:none}
+@media (max-width:640px){
+.site-header .logo svg{width:100%;height:auto}
+.header-float{display:block;position:fixed;z-index:90;top:0;left:0;right:0;background:var(--bg);padding-left:var(--pad);padding-right:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem));padding-bottom:1rem;transform:translateY(-100%);transition:transform .3s ease}
+.header-float.on{transform:none}
+.header-float.instant{transition:none} /* у самого верха копия исчезает мгновенно: под ней ровно на том же месте уже стоит настоящая шапка */
+}
+@media (max-width:640px){ /* телефон: фильтры в одну строку, строка листается вбок до краёв экрана */
+.page .filters{flex-wrap:nowrap;flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-inline:calc(-1*var(--pad)) calc(-1*max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem)));padding-inline:var(--pad) max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem))}
+.page .filters::-webkit-scrollbar{display:none}
+.filters li{flex:none}
+}
 </style>
 
 <div class="page projects-page">
@@ -147,34 +171,37 @@ a{color:inherit;text-decoration:none}
     </nav>
   </header>
   </div>
-<ul class="filters" aria-label="Фильтр проектов">
+<div class="filter-row">
+    <ul class="filters" aria-label="Фильтр проектов">
       <li><button type="button" data-glow="frame" data-filter="all" aria-pressed="true">Все</button></li>
       <li><button type="button" data-glow="frame" data-filter="events" aria-pressed="false">События</button></li>
       <li><button type="button" data-glow="frame" data-filter="spaces" aria-pressed="false">Пространства</button></li>
       <li><button type="button" data-glow="frame" data-filter="design" aria-pressed="false">Дизайн</button></li>
       <li><button type="button" data-glow="frame" data-filter="films" aria-pressed="false">Фильмы</button></li>
     </ul>
+    <div class="sort" role="group" aria-label="Сортировка проектов"><span class="sort-label">Сортировать:</span> <button type="button" data-sort="chrono" aria-pressed="true">хронологически</button>, <button type="button" data-sort="pop" aria-pressed="false">по популярности</button></div>
+  </div>
 
   <main>
     <!-- Карточки — те же, что на главной (там же описание разметки фото и видео). data-cat — категория для фильтра. -->
     <ul class="grid" id="grid" data-end-anchor>
-      <li data-cat="events"><a class="card" href="sneakertruck.html"><span class="thumb" data-slides><img class="on" src="hl-1.1.webp" alt="Сникертрак — Яндекс Маркет"><img src="hl-1.2.webp" alt=""><img src="hl-1.3.webp" alt=""></span><span class="title">Сникертрак</span><span class="client">Яндекс Маркет</span></a></li>
-      <li data-cat="films"><a class="card" href="inonemove.html"><span class="thumb" data-video><video src="hl-2.mp4" poster="hl-2.webp" muted loop playsinline preload="metadata" aria-label="In One Move — Яндекс Go"></video><img class="cover" src="hl-2.webp" alt=""></span><span class="title">In One Move</span><span class="client">Яндекс Go</span></a></li>
-      <li data-cat="design"><a class="card" href="#"><span class="thumb" data-slides><img class="on" src="hl-3.1.webp" alt="The Yandex Market Fashion Show — Yandex Market"><img src="hl-3.2.webp" alt=""><img src="hl-3.3.webp" alt=""></span><span class="title">The Yandex Market Fashion Show</span><span class="client">Yandex Market</span></a></li>
-      <li data-cat="films"><a class="card" href="#"><span class="thumb" data-video><video src="hl-4.mp4" poster="hl-4.webp" muted loop playsinline preload="metadata" aria-label="Grow It Up with Lenta — Lenta"></video><img class="cover" src="hl-4.webp" alt=""></span><span class="title">Grow It Up with Lenta</span><span class="client">Lenta</span></a></li>
-      <li data-cat="events"><a class="card" href="#"><span class="thumb" data-slides><img class="on" src="hl-5.1.webp" alt="Moscow 2030"><img src="hl-5.2.webp" alt=""><img src="hl-5.3.webp" alt=""></span><span class="title">Moscow 2030</span></a></li>
-      <li data-cat="design"><a class="card" href="#"><span class="thumb" data-slides><img class="on" src="hl-6.1.webp" alt="Winter in Moscow 2025–2026"><img src="hl-6.2.webp" alt=""><img src="hl-6.3.webp" alt=""></span><span class="title">Winter in Moscow 2025–2026</span></a></li>
-      <li data-cat="films"><a class="card" href="#"><span class="thumb" data-video><video src="hl-7.mp4" poster="hl-7.webp" muted loop playsinline preload="metadata" aria-label="Find Your Energy — Gorilla Energy"></video><img class="cover" src="hl-7.webp" alt=""></span><span class="title">Find Your Energy</span><span class="client">Gorilla Energy</span></a></li>
-      <!-- заглушки: замените на настоящие проекты -->
-      <li data-cat="events"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="spaces"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="design"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="films"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="events"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="spaces"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="design"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="films"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
-      <li data-cat="spaces"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <!-- порядок по умолчанию — хронологический (data-chrono); data-pop — место в сортировке «по популярности». Значения — заглушки -->
+      <li data-chrono="1" data-pop="3" data-cat="films"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="2" data-pop="7" data-cat="design"><a class="card" href="#"><span class="thumb" data-slides><img class="on" src="hl-6.1.webp" alt="Winter in Moscow 2025–2026"><img src="hl-6.2.webp" alt=""><img src="hl-6.3.webp" alt=""></span><span class="title">Winter in Moscow 2025–2026</span></a></li>
+      <li data-chrono="3" data-pop="10" data-cat="events"><a class="card" href="sneakertruck.html"><span class="thumb" data-slides><img class="on" src="hl-1.1.webp" alt="Сникертрак — Яндекс Маркет"><img src="hl-1.2.webp" alt=""><img src="hl-1.3.webp" alt=""></span><span class="title">Сникертрак</span><span class="client">Яндекс Маркет</span></a></li>
+      <li data-chrono="4" data-pop="14" data-cat="films"><a class="card" href="inonemove.html"><span class="thumb" data-video><video src="hl-2.mp4" poster="hl-2.webp" muted loop playsinline preload="metadata" aria-label="In One Move — Яндекс Go"></video><img class="cover" src="hl-2.webp" alt=""></span><span class="title">In One Move</span><span class="client">Яндекс Go</span></a></li>
+      <li data-chrono="5" data-pop="4" data-cat="design"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="6" data-pop="5" data-cat="events"><a class="card" href="#"><span class="thumb" data-slides><img class="on" src="hl-5.1.webp" alt="Moscow 2030"><img src="hl-5.2.webp" alt=""><img src="hl-5.3.webp" alt=""></span><span class="title">Moscow 2030</span></a></li>
+      <li data-chrono="7" data-pop="9" data-cat="films"><a class="card" href="#"><span class="thumb" data-video><video src="hl-7.mp4" poster="hl-7.webp" muted loop playsinline preload="metadata" aria-label="Find Your Energy — Gorilla Energy"></video><img class="cover" src="hl-7.webp" alt=""></span><span class="title">Find Your Energy</span><span class="client">Gorilla Energy</span></a></li>
+      <li data-chrono="8" data-pop="15" data-cat="design"><a class="card" href="#"><span class="thumb" data-slides><img class="on" src="hl-3.1.webp" alt="The Yandex Market Fashion Show — Yandex Market"><img src="hl-3.2.webp" alt=""><img src="hl-3.3.webp" alt=""></span><span class="title">The Yandex Market Fashion Show</span><span class="client">Yandex Market</span></a></li>
+      <li data-chrono="9" data-pop="1" data-cat="films"><a class="card" href="#"><span class="thumb" data-video><video src="hl-4.mp4" poster="hl-4.webp" muted loop playsinline preload="metadata" aria-label="Grow It Up with Lenta — Lenta"></video><img class="cover" src="hl-4.webp" alt=""></span><span class="title">Grow It Up with Lenta</span><span class="client">Lenta</span></a></li>
+      <li data-chrono="10" data-pop="2" data-cat="spaces"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="11" data-pop="8" data-cat="events"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="12" data-pop="8" data-cat="events"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="13" data-pop="2" data-cat="spaces"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="14" data-pop="2" data-cat="spaces"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="15" data-pop="4" data-cat="design"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
+      <li data-chrono="16" data-pop="3" data-cat="films"><a class="card" href="#"><span class="thumb"></span><span class="title">Название проекта</span><span class="client">Клиент</span></a></li>
     </ul>
   </main>
 
@@ -222,6 +249,14 @@ function fromHash() {
   if (b) applyFilter(b);
 }
 fromHash(); addEventListener("hashchange", fromHash);
+// сортировка: хронологически / по популярности — переставляет карточки по data-chrono или data-pop
+const sortBtns = document.querySelectorAll(".sort button"), gridEl = document.getElementById("grid");
+document.querySelector(".sort").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  sortBtns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  const key = b.dataset.sort;
+  [...gridEl.querySelectorAll(":scope > li[data-chrono]")].sort((a, c) => a.dataset[key] - c.dataset[key]).forEach((li) => gridEl.appendChild(li));
+});
 }
 </script>
 
@@ -749,6 +784,36 @@ window.HumanFX = HumanFX; window.HUMAN_FX_OPTS = {"config":{"lens":1,"heat":1,"w
 })();
 </script>
 
+<!-- телефон: шапка появляется при скролле вверх и прячется при скролле вниз (копия настоящей шапки, закреплённая сверху) -->
+<script>
+(function () {
+  var mq = matchMedia("(max-width: 640px)"), orig = document.querySelector(".site-header");
+  if (!orig) return;
+  var bar = document.createElement("div"); bar.className = "header-float";
+  var copy = orig.cloneNode(true); copy.classList.remove("on-photo");
+  copy.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
+  copy.querySelectorAll(".nav-dd.lang > a").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); a.parentElement.classList.toggle("open"); });
+  });
+  copy.querySelectorAll(".lang .dd a").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+  bar.appendChild(copy); document.body.appendChild(bar);
+  var shown = false, lastY = scrollY;
+  function set(v) { if (v === shown) return; shown = v; bar.classList.toggle("on", v); bar.inert = !v; bar.setAttribute("aria-hidden", String(!v)); }
+  set(true); set(false);
+  addEventListener("scroll", function () {
+    var y = scrollY, dy = y - lastY; lastY = y;
+    if (!mq.matches) { set(false); return; }
+    var r = orig.getBoundingClientRect();
+    if (r.top >= -0.5) { // настоящая шапка стоит на своём месте — копия (того же размера) просто пропадает, без скачка
+      if (shown) { bar.classList.add("instant"); set(false); requestAnimationFrame(function () { requestAnimationFrame(function () { bar.classList.remove("instant"); }); }); }
+      return;
+    }
+    if (dy < -4 && r.bottom <= 0) set(true); // показываем, только когда настоящая шапка целиком ушла за экран
+    else if (dy > 4) set(false);
+  }, { passive: true });
+})();
+</script>
+
 <!-- «Направления»: на телефоне наведения нет — первый тап открывает столбик, тап мимо закрывает -->
 <script>
 // переключение языка пока не подключено: ссылки только показывают, какие языки будут
@@ -756,7 +821,7 @@ document.querySelectorAll(".lang a").forEach(function (a) { a.addEventListener("
 document.querySelectorAll(".nav-dd").forEach(function (dd) {
   var a = dd.querySelector(":scope > a");
   a.addEventListener("click", function (e) {
-    if (!matchMedia("(hover: none)").matches) return;
+    if (!matchMedia("(hover: none)").matches || !dd.classList.contains("lang")) return; // «Направления» на телефоне просто ведут на страницу направлений
     e.preventDefault(); dd.classList.toggle("open"); a.setAttribute("aria-expanded", String(dd.classList.contains("open")));
   });
 });

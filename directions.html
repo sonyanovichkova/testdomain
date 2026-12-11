@@ -111,7 +111,17 @@ a{color:inherit;text-decoration:none}
 .nav-dd:hover .dd,.nav-dd:has(:focus-visible) .dd,.nav-dd.open .dd{display:block} /* мышью — только пока курсор над пунктом; с клавиатуры — пока фокус внутри */
 .dd a{display:block;color:var(--dim);line-height:1.25}
 @media (hover:hover){.dd a:hover{color:var(--ink)}}
+@media (hover:none){.nav-dd:not(.lang) .dd{display:none!important}} /* на телефоне у «Направлений» выпадающего списка нет */
 .lang .dd{left:auto;right:0;text-align:right} /* у самого правого пункта столбик выравнивается по правому краю */
+
+/* телефон: логотип в шапке на всю ширину; при скролле вверх сверху выезжает копия шапки, при скролле вниз уезжает */
+.header-float{display:none}
+@media (max-width:640px){
+.site-header .logo svg{width:100%;height:auto}
+.header-float{display:block;position:fixed;z-index:90;top:0;left:0;right:0;background:var(--bg);padding-left:var(--pad);padding-right:max(clamp(1rem,2.6vw,3.125rem),env(safe-area-inset-right,0rem));padding-bottom:1rem;transform:translateY(-100%);transition:transform .3s ease}
+.header-float.on{transform:none}
+.header-float.instant{transition:none} /* у самого верха копия исчезает мгновенно: под ней ровно на том же месте уже стоит настоящая шапка */
+}
 </style>
 <style>
 /* ═══════════════ СТРАНИЦА «НАПРАВЛЕНИЯ» ═══════════════
@@ -197,6 +207,36 @@ a{color:inherit;text-decoration:none}
 })();
 </script>
 
+<!-- телефон: шапка появляется при скролле вверх и прячется при скролле вниз (копия настоящей шапки, закреплённая сверху) -->
+<script>
+(function () {
+  var mq = matchMedia("(max-width: 640px)"), orig = document.querySelector(".site-header");
+  if (!orig) return;
+  var bar = document.createElement("div"); bar.className = "header-float";
+  var copy = orig.cloneNode(true); copy.classList.remove("on-photo");
+  copy.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
+  copy.querySelectorAll(".nav-dd.lang > a").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); a.parentElement.classList.toggle("open"); });
+  });
+  copy.querySelectorAll(".lang .dd a").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+  bar.appendChild(copy); document.body.appendChild(bar);
+  var shown = false, lastY = scrollY;
+  function set(v) { if (v === shown) return; shown = v; bar.classList.toggle("on", v); bar.inert = !v; bar.setAttribute("aria-hidden", String(!v)); }
+  set(true); set(false);
+  addEventListener("scroll", function () {
+    var y = scrollY, dy = y - lastY; lastY = y;
+    if (!mq.matches) { set(false); return; }
+    var r = orig.getBoundingClientRect();
+    if (r.top >= -0.5) { // настоящая шапка стоит на своём месте — копия (того же размера) просто пропадает, без скачка
+      if (shown) { bar.classList.add("instant"); set(false); requestAnimationFrame(function () { requestAnimationFrame(function () { bar.classList.remove("instant"); }); }); }
+      return;
+    }
+    if (dy < -4 && r.bottom <= 0) set(true); // показываем, только когда настоящая шапка целиком ушла за экран
+    else if (dy > 4) set(false);
+  }, { passive: true });
+})();
+</script>
+
 <!-- «Направления»: на телефоне наведения нет — первый тап открывает столбик, тап мимо закрывает -->
 <script>
 // переключение языка пока не подключено: ссылки только показывают, какие языки будут
@@ -204,7 +244,7 @@ document.querySelectorAll(".lang a").forEach(function (a) { a.addEventListener("
 document.querySelectorAll(".nav-dd").forEach(function (dd) {
   var a = dd.querySelector(":scope > a");
   a.addEventListener("click", function (e) {
-    if (!matchMedia("(hover: none)").matches) return;
+    if (!matchMedia("(hover: none)").matches || !dd.classList.contains("lang")) return; // «Направления» на телефоне просто ведут на страницу направлений
     e.preventDefault(); dd.classList.toggle("open"); a.setAttribute("aria-expanded", String(dd.classList.contains("open")));
   });
 });
