@@ -81,7 +81,9 @@ color:var(--ink);font-size:var(--f3);line-height:1.2;padding-top:3rem}
    Посередине по вертикали — фильтры проектов (как колонка на десктопе), если на странице есть плитка; иначе — разделы сайта.
    Строки выезжают по очереди, каждая из-под себя. Закрытие — круг сходится обратно к логотипу */
 .nav{transition:none;--cx:calc(var(--side) + 5.4478rem);--cy:2.9988rem;--open:cubic-bezier(.7,0,.2,1)}
-.nav.on,.nav.closing{top:0;left:0;width:100%;height:100svh;border-radius:0;background:transparent;z-index:90;display:flex;flex-direction:column;justify-content:center;padding:0 var(--side)}
+/* высота — по самому большому экрану (100lvh: и когда панели Safari спрятаны), чтобы снизу не выглядывала страница;
+   содержимое центрируется по видимой части (отступ снизу = разница между большим и малым экраном) */
+.nav.on,.nav.closing{top:0;left:0;width:100%;height:100vh;height:100lvh;border-radius:0;background:transparent;z-index:90;display:flex;flex-direction:column;justify-content:center;padding:0 var(--side) calc(100lvh - 100svh)}
 .nav::before{content:"";position:absolute;inset:0;z-index:0;background:var(--bg);clip-path:circle(0 at var(--cx) var(--cy));transition:clip-path .45s var(--open)}
 .nav.on::before{clip-path:circle(150% at var(--cx) var(--cy));transition:clip-path .65s var(--open)}
 .nav.on::after,.nav.closing::after{content:"";position:absolute;z-index:1;left:var(--side);top:1.0625rem;width:10.8956rem;height:3.875rem;background:var(--box);border-radius:var(--r)}
@@ -90,7 +92,7 @@ color:var(--ink);font-size:var(--f3);line-height:1.2;padding-top:3rem}
 .nav.on .nls,.nav.closing .nls{display:flex;flex-direction:column;gap:0;font-size:var(--f2);line-height:1;position:relative;z-index:1}
 .nav.on .nl,.nav.closing .nl{position:static;width:auto;font-size:inherit;line-height:inherit;color:var(--ink);opacity:1}
 .nav.on .nl[aria-current]{color:var(--red)}
-.nav.hasf.on .nls,.nav.hasf.closing .nls{position:absolute;left:var(--side);right:var(--side);bottom:calc(var(--side) + env(safe-area-inset-bottom,0rem));flex-direction:row;gap:1.25rem;font-size:var(--f3);line-height:1.2}
+.nav.hasf.on .nls,.nav.hasf.closing .nls{position:absolute;left:var(--side);right:var(--side);top:calc(100svh - var(--side) - 1.2em - env(safe-area-inset-bottom,0rem));bottom:auto;flex-direction:row;gap:1.25rem;font-size:var(--f3);line-height:1.2}
 .nav.hasf.on .nl[aria-current]{color:var(--ink)}
 .nav.hasf.on .nf,.nav.hasf.closing .nf{display:flex;flex-direction:column;gap:0;  /* строки вплотную, как фильтры на десктопе */
 font-size:var(--f2);line-height:1;position:relative;z-index:1}
@@ -147,8 +149,8 @@ background:linear-gradient(180deg,rgba(10,11,13,0) 0%,rgba(10,11,13,0) 52%,rgba(
 .prow{display:flex;flex-direction:column}
 .prow .fr.v{aspect-ratio:670.4/762.2}
 /* на телефоне все плитки вертикальные, как первая; кадр — по центру фото, заполняя плитку */
-.tile.fr.h,.tile.fr.v{aspect-ratio:670.4/762.2}
-.tile.fr>img{left:0!important;top:0!important;width:100%!important;height:100%!important;object-fit:cover}
+.tiles .tile.fr.h,.tiles .tile.fr.v,.tiles.filtered .tile.fr.h,.tiles.filtered .tile.fr.v{aspect-ratio:670.4/762.2}
+.tiles .tile.fr>img,.tiles.filtered .tile.fr.h>img,.tiles.filtered .tile.fr.v>img{left:0!important;top:0!important;width:100%!important;height:100%!important;object-fit:cover}  /* сильнее правил режима фильтра */
 }
 
 </style>
