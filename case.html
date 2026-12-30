@@ -157,6 +157,16 @@ font-size:var(--f2);line-height:1;position:relative;z-index:1}
 .next .nh{position:absolute;left:var(--in);top:2.3125rem;color:#ebeced}
 .nstage{position:sticky;top:0;height:100svh;margin-top:-100svh;z-index:4;pointer-events:none;overflow:hidden}
 .nsheet{position:absolute;inset:0;display:block;overflow:hidden;pointer-events:auto;transform-origin:50% 0;will-change:transform;transform:translate3d(0,100%,0);border-radius:.75rem;backface-visibility:hidden}
+/* браузер сам ведёт анимацию по прокрутке блока: 0 — блок показался снизу, до половины пути через экран лист встаёт на весь экран,
+   дальше — пауза на полном кадре. Где так не умеют — работает запасной скрипт */
+@supports (animation-timeline: view()) {
+  .next{view-timeline:--nx block}
+  .nsheet{animation:naplyv linear both;animation-timeline:--nx;animation-range:cover 0% cover 50%}
+}
+@keyframes naplyv{
+  from{transform:translate3d(0,100%,0) scale(.86);border-radius:.75rem;animation-timing-function:cubic-bezier(.65,0,.35,1)}
+  to{transform:translate3d(0,0,0) scale(1);border-radius:0}
+}
 .nsheet img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none}
 .nshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,11,13,0) 0%,rgba(10,11,13,0) 43%,rgba(10,11,13,.3) 70%,rgba(10,11,13,.79) 89%,#0a0b0d 100%)}
 .nt{position:absolute;left:var(--side);top:47.63%;display:flex;flex-direction:column;gap:.5rem;color:var(--white)}
@@ -290,6 +300,7 @@ font-size:var(--f2);line-height:1;position:relative;z-index:1}
 // Считается в каждом кадре, пока блок на экране (не по событию прокрутки — на телефоне оно приходит рывками);
 // высота экрана берётся у самой сцены, чтобы прыжки адресной строки на телефоне не дёргали лист
 (function () {
+  if (window.CSS && CSS.supports("animation-timeline: view()")) return;   // браузер ведёт анимацию сам (см. стили)
   var sec = document.querySelector(".next"), sh = sec.querySelector(".nsheet"), stg = sec.querySelector(".nstage");
   var ease = function (p) { return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; };
   var on = false, last = -1;
